@@ -2,11 +2,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1e5a46"><title>Tozorous Coffee</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif;text-align:center}
-main{max-width:420px;margin:auto;padding:24px 18px}h1{font-size:22px}#q{display:inline-block;background:#fff;padding:12px;border-radius:12px;margin:10px}
-.g{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}.g i{font-style:normal;padding:12px 0;border-radius:50%;background:#d5ddd8;opacity:.45;font-size:22px}
-.g i.on{background:#1e5a46;opacity:1}.fr{background:#e3a008;border-radius:10px;padding:12px;font-weight:800;margin:10px 0}
-input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #d5ddd8;width:100%;margin:6px 0}button{background:#1e5a46;color:#fff;border:0;font-weight:700}.an{background:#fff;border-radius:10px;padding:10px;margin:8px 0;text-align:start;border-inline-start:4px solid #e3a008;font-size:14px}.an small{display:block;color:#62736c}</style></head>
+<style>body{margin:0;background:#f4ead7;color:#3b2f1e;font-family:Cairo,Tahoma,sans-serif;text-align:center}
+*{box-sizing:border-box}main{max-width:440px;margin:auto;padding:28px 20px}h1{font-size:24px;font-weight:800;margin:8px 0 4px;color:#1e5a46}#q{display:inline-block;background:#fff;padding:14px;border-radius:20px;margin:14px 0;box-shadow:0 10px 30px rgba(59,47,30,.12)}
+.g{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;background:#fffaf0;padding:16px;border-radius:20px;box-shadow:0 6px 20px rgba(59,47,30,.08)}.g i{font-style:normal;display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:50%;background:#efe3cc;opacity:.8;font-size:20px;transition:transform .2s}
+.g i.on{background:linear-gradient(135deg,#1e5a46,#2f7a60);opacity:1;color:#fff;transform:scale(1.05);box-shadow:0 4px 12px rgba(30,90,70,.35)}.fr{background:linear-gradient(135deg,#e3a008,#f0bf4a);color:#3b2f1e;border-radius:14px;padding:14px;font-weight:800;margin:12px 0;box-shadow:0 6px 16px rgba(227,160,8,.3)}
+input,button{font:inherit;padding:13px;border-radius:14px;border:1px solid #e0d3b8;width:100%;margin:6px 0;background:#fffdf8}button{background:linear-gradient(135deg,#1e5a46,#2f7a60);color:#fff;border:0;font-weight:700;box-shadow:0 8px 20px rgba(30,90,70,.25);cursor:pointer}.an{background:#fff;border-radius:16px;padding:14px;margin:10px 0;text-align:start;border-inline-start:5px solid #e3a008;font-size:14px;box-shadow:0 4px 14px rgba(59,47,30,.08)}.an small{display:block;color:#8a7a5c;margin-top:4px}</style></head>
 <body><main id="a">جاري التحميل...</main>
 <script>setTimeout(function(){var a=document.getElementById("a");if(a&&a.textContent.indexOf("جاري")==0)a.innerHTML="<h1>ما تحمّلتش</h1><p>تأكد من config.js ومن تفعيل Authentication وFirestore في Firebase، وعاود.</p><button onclick=\"location.reload()\">عاود</button>"},10000)</script>
 <script type="module">
@@ -42,13 +42,13 @@ const gs=(k,x)=>{gk=k;gx=x||"";const p=$("#gs");if(p)p.textContent=t(k)+(x?" ("+
 function subGps(){if(subbed)return;subbed=true;onSnapshot(doc(db,"settings","gps"),s=>{if(s.exists())GS={...GS,...s.data()}},()=>{})}
 const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),standalone=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
 function ihint(){const e=$("#ih");if(e)e.innerHTML=iOS&&!standalone?`<div class="an">${t("iosHint")}</div>`:""}
-function banner(x){const e=$("#nb");if(e)e.innerHTML=x?`<div class="an" style="background:#e3a008">${x}</div>`:""}
+function banner(x){let e=$("#nb");if(!e){e=document.createElement("div");e.id="nb";e.style.cssText="position:fixed;top:10px;left:10px;right:10px;z-index:98";document.body.appendChild(e)}clearTimeout(e._t);e.innerHTML=x?`<div class="an" style="margin:0;box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer" onclick="this.parentNode.innerHTML=''">${x}</div>`:"";if(x)e._t=setTimeout(()=>{e.innerHTML=""},6000)}
 const nearMsg=()=>GS["msg_"+lang()]||GS.msg||t("notifDefault");
 async function localNotify(title,body,tag){banner("<b>"+esc(title)+"</b><br>"+esc(body));if(!("Notification"in window)||Notification.permission!="granted")return;
 try{const r=await navigator.serviceWorker.ready;r.showNotification(title,{body,icon:"icon-192.png",tag:tag||"toz-"+Date.now()})}catch(e){}}
-function annUI(){const e=$("#an");if(e)e.innerHTML=ANN.slice(0,3).map(a=>`<div class="an"><b>📣 ${esc(a.title)}</b><br>${esc(a.body)}${a.url?` <a href="${esc(a.url)}">→</a>`:""}<small>${new Date(a.at).toLocaleDateString()}</small></div>`).join("")}
+function annUI(){const e=$("#an");if(e)e.innerHTML=""}
 function subAnn(){if(annSub)return;annSub=true;onSnapshot(query(collection(db,"announcements"),orderBy("at","desc"),limit(10)),s=>{ANN=s.docs.map(d=>d.data()).filter(a=>!a.targetUid);annUI();
-const top=ANN[0],seen=localStorage.annSeen||"";if(top&&seen&&top.id!=seen&&Date.now()-top.at<6e4&&!localStorage.fcmTok)localNotify(top.title,top.body,"toz-"+top.id);if(top)localStorage.annSeen=top.id},()=>{})}
+const top=ANN[0],seen=localStorage.annSeen||"";if(top&&seen&&top.id!=seen&&Date.now()-top.at<6e4)banner("<b>📣 "+esc(top.title)+"</b><br>"+esc(top.body));if(top)localStorage.annSeen=top.id},()=>{})}
 // First time on this phone only: location prompt right away, notification prompt right away (or on the first tap where the OS requires a tap).
 function firstRun(){if(localStorage.permAsked){autoGps();if("Notification"in window&&Notification.permission=="granted")enablePush(app,db,uid,lang(),vapidKey).then(k=>{const e=$("#pst");if(e)e.textContent=t(k)}).catch(()=>{});return}
 permBox()}
