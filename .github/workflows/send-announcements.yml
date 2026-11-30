@@ -1,0 +1,31 @@
+name: send-announcements
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+# Never run two senders at once, so the same announcement is not sent twice.
+concurrency:
+  group: send-announcements
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+
+      - name: Send pending announcements
+        working-directory: functions
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node send-pending.js
