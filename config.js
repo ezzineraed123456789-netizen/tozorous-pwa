@@ -1,0 +1,3 @@
+export const firebaseConfig={apiKey:"AIzaSyA7OID-xnXAgka-mQg9_BlYyA9Pbbs9RSU",authDomain:"tozorous-coffee.firebaseapp.com",projectId:"tozorous-coffee",messagingSenderId:"764219520406",appId:"1:764219520406:web:e9354241ac3048252499b7"};
+export const vapidKey="BFZxPISPQ9xsa4AciDDpugZZRUBKb7DaAb63VQInlRqFM8R0639xZncrXZf0M6qEf47rb-7CsMMI1IO88baoXu0";
+export const SHOP={lat:36.85370322725591,lng:10.131399026531595,radius:300};

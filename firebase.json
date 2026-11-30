@@ -1,0 +1,1 @@
+{"hosting":{"public":".","ignore":["firebase.json","README.md","firestore.rules","firestore.indexes.json","tests/**","functions/**","**/.*"],"headers":[{"source":"**/*.@(html|js)","headers":[{"key":"Cache-Control","value":"no-cache"}]}]},"firestore":{"rules":"firestore.rules","indexes":"firestore.indexes.json"},"functions":{"source":"functions"}}

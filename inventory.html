@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – Inventory</title><meta name="theme-color" content="#1e5a46">
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif}main{max-width:640px;margin:auto;padding:44px 14px 40px}h1{font-size:20px}h2{font-size:15px;margin:20px 0 6px}
+label{display:block;font-size:12px;color:#62736c;margin-top:6px}input,select,button{font:inherit;padding:9px;border-radius:8px;border:1px solid #d5ddd8;width:100%;margin:3px 0;background:#fff;color:inherit}
+button{background:#1e5a46;color:#fff;border:0;font-weight:700;cursor:pointer}button.g{background:#62736c}button.s{width:auto;padding:5px 10px;background:#d5ddd8;color:#17231f}
+.q{display:flex;gap:6px;flex-wrap:wrap}.q button{width:auto;padding:7px 12px;background:#d5ddd8;color:#17231f}.q button.on{background:#1e5a46;color:#fff}
+.r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.r3{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;align-items:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #d5ddd8}.row small{display:block;color:#62736c}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.kv div{padding:8px 0;border-bottom:1px solid #d5ddd8}.kv small{color:#62736c;display:block}.kv b{font-size:18px}.no{color:#b3402a;font-weight:600}.ok{color:#1e5a46;font-weight:600}</style></head>
+<body><main id="a">…</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,doc,getDoc,setDoc,updateDoc,onSnapshot,runTransaction,query,orderBy,limit,where}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t}from"./i18n.js";import{r6,conv,addStockTx,adjustTx,cancelTx,wasteTx,shotStats,limitShots,isDue,answerNo,answerYes}from"./stock.js";
+const $=s=>document.querySelector(s),A=$("#a"),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const{firebaseConfig}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){A.textContent="config.js missing";throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app),run=fn=>runTransaction(db,fn),Rf=(c,i)=>doc(db,c,i);
+const UN=["kg","g","L","ml","pièce"],uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),fm=x=>String(r6(x));
+const n=v=>{const x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x};
+let CF={},CM=[],WL=[],un=null,INV={},PR=[],RC={},MV=[],SL=[],WF={d:"",mo:"",r:"",by:"",it:"",q:""},tab="items",ed=null,OP=null,ME="",RP="",RL=[],HF={tp:"",it:"",mo:""},ok=false;
+const le=e=>{A.innerHTML="<h1>⚠️</h1><p>"+esc(e.code||e.message)+"</p>"};
+onAuthStateChanged(au,async u=>{if(!u){A.innerHTML=`<h1>${t("inv")}</h1><p>${t("needLogin")}</p><a href="admin.html">admin.html</a>`;return}
+try{const s=await getDoc(doc(db,"staff",u.uid));const r=s.exists()?s.data():{};if(String(r.role||"").trim().toLowerCase()!="admin"){A.innerHTML=`<h1>${t("needAdmin")}</h1>`;return}ME=r.name||u.email||""}catch(e){return le(e)}
+onSnapshot(collection(db,"inventory"),s=>{INV={};s.docs.forEach(d=>INV[d.id]=d.data());R()},le);
+onSnapshot(collection(db,"products"),s=>{PR=s.docs.map(d=>d.data());R()},le);
+onSnapshot(collection(db,"recipes"),s=>{RC={};s.docs.forEach(d=>RC[d.id]=d.data());R()},le);
+onSnapshot(query(collection(db,"stockMovements"),orderBy("at","desc"),limit(300)),s=>{MV=s.docs.map(d=>d.data());R()},le);
+onSnapshot(query(collection(db,"sales"),orderBy("id","desc"),limit(30)),s=>{SL=s.docs.map(d=>d.data());R()},le);
+onSnapshot(doc(db,"settings","coffee"),s=>{const o=s.exists()?s.data():{};const ch=o.itemId!=CF.itemId;CF=o;if(ch)subCM();R()},le);
+onSnapshot(query(collection(db,"wasteLogs"),orderBy("at","desc"),limit(300)),s=>{WL=s.docs.map(d=>d.data());R()},le);
+ok=true;draw()});
+function subCM(){if(un)un();un=null;CM=[];if(CF.itemId)un=onSnapshot(query(collection(db,"stockMovements"),where("itemId","==",CF.itemId),orderBy("at","desc"),limit(1000)),s=>{CM=s.docs.map(d=>d.data());R()},le)}
+function R(){if(!ok)return;const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.id)return;draw()}
+const TB=["items","addst","adj","hist","rec","sal","coffee","waste"];
+function draw(){A.innerHTML=`<h1>📦 ${t("inv")}</h1><div class="q">${TB.map(k=>`<button class="${k==tab?"on":""}" onclick="go('${k}')">${t(k)}</button>`).join("")}</div><p id="m"></p>`+banner()+({items:vItems,addst:vAdd,adj:vAdj,hist:vHist,rec:vRec,sal:vSal,coffee:vCoffee,waste:vWaste})[tab]()}
+const say=(x,bad)=>{const p=$("#m");if(p){p.textContent=x;p.className=bad?"no":"ok"}};
+const items=()=>Object.values(INV).sort((a,b)=>a.name.localeCompare(b.name));
+const opts=(sel)=>items().map(x=>`<option value="${x.id}" ${x.id==sel?"selected":""}>${esc(x.name)} (${fm(x.qty)} ${esc(x.unit)})</option>`).join("");
+function vItems(){const L=items(),lo=L.filter(x=>x.alert),oo=L.filter(x=>x.qty<=0),v=L.reduce((s,x)=>s+Math.max(x.qty,0)*(x.price||0),0),e=ed&&INV[ed]||{};
+return`<div class="kv"><div><small>${t("total")}</small><b>${L.length}</b></div><div><small>${t("low")}</small><b class="no">${lo.length}</b></div><div><small>${t("oos")}</small><b class="no">${oo.length}</b></div><div><small>${t("val")}</small><b>${fm(v)} DT</b></div></div>`+
+(lo.length?`<h2>⚠️ ${t("lowl")}</h2>`+lo.map(x=>`<div class="row"><b>${esc(x.name)}</b><span class="no">${fm(x.qty)} ${esc(x.unit)} (min ${fm(x.min||0)})</span></div>`).join(""):"")+
+`<h2>${ed?t("edit"):t("nw")}</h2><div class="r"><label>${t("nm")}<input id="f_n" value="${esc(e.name||"")}"></label><label>${t("unit")}<input id="f_u" list="ul" value="${esc(e.unit||"")}"><datalist id="ul">${UN.map(u=>`<option>${u}</option>`).join("")}</datalist></label></div>
+<div class="r"><label>${t("cat")}<input id="f_c" value="${esc(e.cat||"")}"></label><label>SKU<input id="f_s" value="${esc(e.sku||"")}"></label></div>
+<div class="r"><label>${t("price")}<input id="f_p" inputmode="decimal" value="${e.price??""}"></label><label>${t("min")}<input id="f_m" inputmode="decimal" value="${e.min??""}"></label></div>
+<div class="r"><label>${t("supp")}<input id="f_su" value="${esc(e.supplier||"")}"></label>${ed?"":`<label>${t("init")}<input id="f_i" inputmode="decimal"></label>`}</div>
+<label>${t("desc")}<input id="f_d" value="${esc(e.desc||"")}"></label><button onclick="saveItem()">${t("save")}</button>${ed?`<button class="g" onclick="go('items')">✕</button>`:""}
+<h2>${t("items")} (${L.length})</h2>`+L.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><small>${esc(x.cat||"")} ${esc(x.sku||"")}</small></div><span class="${x.alert?"no":""}">${fm(x.qty)} ${esc(x.unit)}</span><button class="s" onclick="edit('${x.id}')">${t("edit")}</button></div>`).join("")}
+async function saveItem(){const o={name:$("#f_n").value.trim(),unit:$("#f_u").value.trim(),cat:$("#f_c").value.trim(),sku:$("#f_s").value.trim(),supplier:$("#f_su").value.trim(),desc:$("#f_d").value.trim(),price:n($("#f_p").value)||0,min:n($("#f_m").value)||0,updatedAt:Date.now()};
+if(!o.name||!o.unit)return say(t("req"),1);
+try{if(ed){await updateDoc(Rf("inventory",ed),o)}else{const id=uid();await setDoc(Rf("inventory",id),{...o,id,qty:0,alert:false,alertId:null,createdAt:Date.now()});const q=n(($("#f_i")||{}).value);
+if(q>0)await addStockTx(run,Rf,{opId:"open_"+id,id,qty:q,price:o.price,supp:o.supplier,note:t("opening"),by:ME})}ed=null;draw();say(t("done"))}catch(e){say(e.code||e.message,1)}}
+async function op(f){try{const r=await f();OP=null;draw();say(r=="dup"||r=="same"?t("dup"):t("done"))}catch(e){say(e.code||e.message,1)}}
+function vAdd(){return`<label>${t("items")}<select id="a_i">${opts()}</select></label><div class="r"><label>${t("qty")}<input id="a_q" inputmode="decimal"></label><label>${t("price")}<input id="a_p" inputmode="decimal"></label></div>
+<div class="r"><label>${t("supp")}<input id="a_s"></label><label>${t("dt")}<input id="a_d" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div><label>${t("invref")}<input id="a_r"></label><label>${t("notes")}<input id="a_n"></label><button onclick="doAdd()">${t("addst")}</button>`}
+function doAdd(){const id=$("#a_i").value,q=n($("#a_q").value);if(!id||!(q>0))return say(t("req"),1);
+op(()=>addStockTx(run,Rf,{opId:OP||(OP=uid()),id,qty:q,price:n($("#a_p").value),supp:$("#a_s").value.trim(),ref:$("#a_r").value.trim(),note:($("#a_d").value+" "+$("#a_n").value).trim(),by:ME}))}
+function vAdj(){return`<label>${t("items")} (${t("sys")})<select id="j_i">${opts()}</select></label><label>${t("counted")}<input id="j_q" inputmode="decimal"></label><label>${t("reason")}<input id="j_r"></label><button onclick="doAdj()">${t("adj")}</button>`}
+function doAdj(){const id=$("#j_i").value,q=n($("#j_q").value),r=$("#j_r").value.trim();if(!id||q==null||q<0||!r)return say(t("req"),1);op(()=>adjustTx(run,Rf,{opId:OP||(OP=uid()),id,counted:q,reason:r,by:ME}))}
+function vHist(){const L=MV.filter(m=>(!HF.tp||m.type==HF.tp)&&(!HF.it||m.itemId==HF.it)&&(!HF.mo||new Date(m.at).toLocaleDateString("en-CA").slice(0,7)==HF.mo));
+return`<div class="r3" style="grid-template-columns:1fr 1fr 1fr"><select onchange="sf('tp',this.value)"><option value="">${t("tp")}: ${t("all")}</option>${["purchase","sale","cancel","waste","adjust"].map(k=>`<option value="${k}" ${HF.tp==k?"selected":""}>${t("tp_"+k)}</option>`).join("")}</select>
+<select onchange="sf('it',this.value)"><option value="">${t("items")}: ${t("all")}</option>${opts(HF.it)}</select><input type="month" value="${HF.mo}" onchange="sf('mo',this.value)"></div>`+
+(L.length?L.map(m=>`<div class="row"><div><b>${esc(m.name)}</b> · ${t("tp_"+m.type)}<small>${new Date(m.at).toLocaleString()} · ${esc(m.reason||m.ref||m.note||"")} ${esc(m.by||"")}</small></div><div style="text-align:end"><b class="${m.qty<0?"no":"ok"}">${m.qty>0?"+":""}${fm(m.qty)} ${esc(m.unit)}</b><small>${fm(m.before)} → ${fm(m.after)}</small></div></div>`).join(""):"<p>—</p>")}
+function vRec(){const p=PR.find(x=>x.id==RP);let h=`<label>${t("product")}<select onchange="setRP(this.value)"><option value="">—</option>${PR.map(x=>`<option value="${x.id}" ${x.id==RP?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`;if(!p)return h;
+const cost=RL.reduce((s,l)=>{const it=INV[l.itemId],q=it&&cv(n(l.q)||0,l.u,it);return s+(q==null||!it?0:q*(it.price||0))},0);
+return h+RL.map((l,i)=>{const it=INV[l.itemId],us=[...new Set([it?it.unit:"",...(it?UN.filter(u=>conv(1,u,it.unit)!=null):[]),...(it&&CF.itemId==it.id&&shotQ(it)!=null?["shot"]:[])])].filter(Boolean);
+return`<div class="r3"><select onchange="setL(${i},'itemId',this.value)">${opts(l.itemId)}</select><input value="${esc(l.q)}" inputmode="decimal" onchange="setL(${i},'q',this.value);draw()"><select onchange="setL(${i},'u',this.value);draw()">${us.map(u=>`<option ${u==l.u?"selected":""}>${u}</option>`).join("")}</select><button class="s" onclick="delL(${i})">✕</button></div>`}).join("")+
+`<button class="g" onclick="addL()">${t("addline")}</button><div class="kv"><div><small>${t("cost")}</small><b>${fm(cost)} DT</b></div><div><small>${t("margin")}</small><b class="${p.price-cost<0?"no":"ok"}">${fm(p.price-cost)} DT</b></div></div><button onclick="saveRec()">${t("save")}</button>`}
+function setRP(id){RP=id;const r=RC[id];RL=r?r.lines.map(l=>({itemId:l.itemId,q:l.inQty??l.qty,u:l.inUnit||(INV[l.itemId]||{}).unit})):[];draw()}
+function addL(){const f=items()[0];if(f){RL.push({itemId:f.id,q:"",u:f.unit});draw()}}
+function delL(i){RL.splice(i,1);draw()}
+function setL(i,k,v){RL[i][k]=v;if(k=="itemId"){RL[i].u=INV[v].unit;draw()}}
+async function saveRec(){const lines=[];for(const l of RL){const it=INV[l.itemId],q=n(l.q),c=it&&q>0?cv(q,l.u,it):null;if(c==null)return say(t("req"),1);lines.push({itemId:l.itemId,qty:c,inQty:q,inUnit:l.u})}
+try{await setDoc(Rf("recipes",RP),{productId:RP,lines,updatedAt:Date.now()});say(t("done"))}catch(e){say(e.code||e.message,1)}}
+function vSal(){return SL.length?SL.map(s=>`<div class="row"><div>${esc(s.items.map(i=>i.name+" ×"+i.q).join("، "))}<small>${esc(s.date)} ${s.cancelled?"· "+t("cnl"):""}${s.stockPending?" · ⚠️ stock":""}</small></div><b>${fm(s.total)} DT</b>${s.cancelled?"":`<button class="s" onclick="cnl('${s.id}')">${t("cancelb")}</button>`}</div>`).join(""):"<p>—</p>"}
+function cnl(id){if(confirm(t("cancelq")))op(()=>cancelTx(run,Rf,id,ME))}
+
+const shotQ=it=>CF.shotsPerKg>0?(it.unit=="kg"?1/CF.shotsPerKg:it.unit=="g"?1000/CF.shotsPerKg:null):null;
+const cv=(q,u,it)=>u=="shot"?(shotQ(it)==null?null:r6(q*shotQ(it))):conv(q,u,it.unit);
+const stats=()=>shotStats(CM,CF);
+function banner(){if(!CF.itemId||!(CF.shotsPerKg>0))return"";const s=stats();if(!isDue(CF,s.total))return"";
+return`<div style="background:#e3a008;border-radius:10px;padding:12px;margin:10px 0"><b>☕ ${t("coffeeQ")}</b><small style="display:block">${s.total} shots · ${t("estim")}</small><div class="r"><button onclick="ans(1)">${t("yesF")}</button><button class="g" onclick="ans(0)">${t("noS")}</button></div></div>`}
+async function ans(yes){const s=stats(),p=yes?answerYes(CF,Date.now()):answerNo(CF,s.total),id=uid();
+try{await setDoc(Rf("coffeeEvents",id),{id,type:yes?"yes":"no",shots:s.total,by:ME,at:Date.now()});await setDoc(Rf("settings","coffee"),p,{merge:true});
+if(yes){tab="adj";draw();say(t("yesNote"))}}catch(e){say(e.code||e.message,1)}}
+function vCoffee(){const it=INV[CF.itemId],s=stats();
+const f=`<label>${t("ci")}<select id="c_i"><option value="">—</option>${opts(CF.itemId)}</select></label><div class="r"><label>${t("spk")}<input id="c_s" inputmode="decimal" value="${CF.shotsPerKg??""}"></label><label>${t("bagkg")}<input id="c_b" inputmode="decimal" value="${CF.bagKg??1}"></label></div><label>${t("extra")}<input id="c_e" inputmode="decimal" value="${CF.extraShots??5}"></label><button onclick="saveCf()">${t("save")}</button>`;
+if(!it||!(CF.shotsPerKg>0))return f+`<p>${t("nostat")}</p>`;
+return`<p class="no">${t("estim")}</p><div class="kv"><div><small>${t("shotsSold")}</small><b>${s.sold}</b></div><div><small>${t("shotsWaste")}</small><b>${s.waste}</b></div><div><small>${t("shotsTotal")}</small><b>${s.total} / ${CF.nextAsk??limitShots(CF)}</b></div><div><small>${t("remain")}</small><b>${fm(it.qty)} ${esc(it.unit)}</b></div><div><small>${t("grams")}</small><b>${fm(s.grams)}</b></div><div><small>${t("kgc")}</small><b>${fm(s.kg)}</b></div></div>`+f}
+async function saveCf(){const o={itemId:$("#c_i").value,shotsPerKg:n($("#c_s").value),bagKg:n($("#c_b").value)||1,extraShots:n($("#c_e").value)||5};if(!o.itemId||!(o.shotsPerKg>0))return say(t("req"),1);
+const p={...o};if(CF.since==null)p.since=Date.now();if(CF.nextAsk==null||o.shotsPerKg!=CF.shotsPerKg||o.bagKg!=CF.bagKg)p.nextAsk=limitShots(o);
+try{await setDoc(Rf("settings","coffee"),p,{merge:true});say(t("done"))}catch(e){say(e.code||e.message,1)}}
+const RS=["burn","ext","test","refund","mist","other"];
+function vWaste(){const L=WL.filter(w=>(!WF.d||new Date(w.at).toLocaleDateString("en-CA")==WF.d)&&(!WF.mo||new Date(w.at).toLocaleDateString("en-CA").slice(0,7)==WF.mo)&&(!WF.r||w.reason==WF.r)&&(!WF.by||(w.by||"").toLowerCase().includes(WF.by.toLowerCase()))&&(!WF.it||w.itemId==WF.it)&&(!WF.q||w.qty>=n(WF.q)));
+return`<label>${t("items")}<select id="w_i">${opts(CF.itemId)}</select></label><div class="r"><label>${t("mode")}<select id="w_m"><option value="q">${t("mqty")}</option><option value="s">${t("mshots")}</option><option value="g">${t("mgr")}</option></select></label><label>${t("qty")}<input id="w_q" inputmode="decimal"></label></div>
+<div class="q"><button onclick="preW(1)">${t("espW")}</button><button onclick="preW(2)">${t("dblW")}</button></div>
+<label>${t("reason")}<select id="w_r">${RS.map(k=>`<option value="${k}">${t("r_"+k)}</option>`).join("")}</select></label><label>${t("notes")}<input id="w_n"></label><button onclick="doWaste()">${t("waste")}</button>
+<h2>${t("wl")}</h2><div class="r3" style="grid-template-columns:1fr 1fr 1fr"><input type="date" value="${WF.d}" onchange="wf('d',this.value)"><input type="month" value="${WF.mo}" onchange="wf('mo',this.value)"><select onchange="wf('r',this.value)"><option value="">${t("reason")}: ${t("all")}</option>${RS.map(k=>`<option value="${k}" ${WF.r==k?"selected":""}>${t("r_"+k)}</option>`).join("")}</select></div>
+<div class="r3" style="grid-template-columns:1fr 1fr 1fr"><input placeholder="${t("staff")}" value="${esc(WF.by)}" onchange="wf('by',this.value)"><select onchange="wf('it',this.value)"><option value="">${t("items")}: ${t("all")}</option>${opts(WF.it)}</select><input placeholder="${t("minq")}" value="${esc(WF.q)}" inputmode="decimal" onchange="wf('q',this.value)"></div>`+
+(L.length?L.map(w=>`<div class="row"><div><b>${esc(w.name)}</b> · ${t("r_"+w.reason)}<small>${new Date(w.at).toLocaleString()} ${esc(w.by||"")} ${esc(w.note||"")}${w.shots?" · "+w.shots+" shots":""}</small></div><b class="no">-${fm(w.qty)} ${esc(w.unit)}</b></div>`).join(""):"<p>—</p>")}
+function preW(k){if(CF.itemId)$("#w_i").value=CF.itemId;$("#w_m").value="s";$("#w_q").value=k}
+function doWaste(){const id=$("#w_i").value,it=INV[id],m=$("#w_m").value,v=n($("#w_q").value);if(!it||!(v>0))return say(t("req"),1);
+let q,sh=0;if(m=="s"){q=cv(v,"shot",it);sh=v}else if(m=="g"){q=conv(v,"g",it.unit)}else q=v;if(q==null||!(q>0))return say(t("req"),1);
+op(()=>wasteTx(run,Rf,{opId:OP||(OP=uid()),itemId:id,qty:q,shots:sh,reason:$("#w_r").value,note:$("#w_n").value.trim(),by:ME}))}
+
+Object.assign(window,{ans,saveCf,preW,doWaste,wf:(k,v)=>{WF[k]=v;draw()},go:k=>{tab=k;ed=null;OP=null;draw()},edit:id=>{ed=id;draw()},saveItem,doAdd,doAdj,sf:(k,v)=>{HF[k]=v;draw()},setRP,addL,delL,setL,saveRec,cnl,draw});
+</script></body></html>

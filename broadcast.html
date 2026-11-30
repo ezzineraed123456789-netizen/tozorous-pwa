@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – Broadcast</title><meta name="theme-color" content="#1e5a46">
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif}main{max-width:560px;margin:auto;padding:44px 16px 30px}h2{font-size:16px;margin:20px 0 6px}label{display:block;font-size:13px;color:#62736c;margin-top:8px}
+input,textarea,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #d5ddd8;width:100%;margin:3px 0;box-sizing:border-box}button{background:#1e5a46;color:#fff;border:0;font-weight:700;cursor:pointer}button.g{background:#62736c}.row{padding:8px 0;border-bottom:1px solid #d5ddd8}.row small{display:block;color:#62736c}.ok{color:#1e5a46}.no{color:#b3402a}</style></head>
+<body><main id="a">…</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t,lang}from"./i18n.js";import{enablePush}from"./push.js";
+const $=s=>document.querySelector(s),A=$("#a"),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// Older versions kept a Firebase service-account private key in this browser. Remove it: the server (Cloud Function) sends pushes now.
+try{localStorage.removeItem("toz_sa")}catch(e){}
+const{firebaseConfig,vapidKey}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){A.textContent="config.js missing";throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app);let ME="",U="";
+onAuthStateChanged(au,async u=>{if(!u){A.innerHTML=`<h1>${t("bTitle")}</h1><p>${t("needLogin")}</p><a href="admin.html">admin.html</a>`;return}
+try{const s=await getDoc(doc(db,"staff",u.uid));if(!s.exists()||String(s.data().role||"").trim().toLowerCase()!="admin"){A.innerHTML=`<h1>${t("needAdmin")}</h1>`;return}ME=s.data().name||u.email||"";U=u.uid}catch(e){A.textContent=e.code||e.message;return}
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+panel();if("Notification"in window){if(Notification.permission=="granted")en();else if(Notification.permission=="default")document.addEventListener("click",()=>en(),{once:true})}});
+function panel(){A.innerHTML=`<h1>📣 ${t("bTitle")}</h1><label>${t("bTitleF")}<input id="bt" maxlength="80"></label><label>${t("bBody")}<textarea id="bb" rows="4" maxlength="300"></textarea></label><label>${t("bLink")}<input id="bl" placeholder="https://…"></label>
+<label><input id="bx" type="checkbox" style="width:auto" checked> ${t("bTest")}</label><button onclick="send()">📣 ${t("bSend")}</button><p id="m"></p><p id="ps"></p>`}
+async function send(){const ti=$("#bt").value.trim(),bo=$("#bb").value.trim(),li=$("#bl").value.trim(),te=$("#bx").checked;if(!ti||!bo)return say(t("req"),1);if(li&&!/^https?:\/\//.test(li))return say("URL?",1);
+if(!te&&!confirm(t("bSendQ")))return;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+try{await setDoc(doc(db,"announcements",id),{id,title:ti,body:bo,url:li,at:Date.now(),by:ME,targetUid:te?U:null});$("#bt").value=$("#bb").value="";say(t("bOk")+" ⏳ السيرفر يبعث الإشعار.")}catch(e){say(e.code||e.message,1)}}
+const say=(x,bad)=>{const p=$("#m");if(p){p.textContent=x;p.className=bad?"no":"ok"}};
+async function en(){const r=await enablePush(app,db,U,lang(),vapidKey).catch(e=>e.message);const p=$("#ps");if(p){p.textContent=t(r)||r;p.className=r=="pushOn"?"ok":"no"}}
+Object.assign(window,{send,en});
+</script></main></body></html>

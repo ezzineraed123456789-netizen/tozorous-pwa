@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – Cashier</title><meta name="theme-color" content="#1e5a46">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(s)"></script>
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif;text-align:center}main{max-width:420px;margin:auto;padding:44px 18px 24px}
+video{width:100%;border-radius:12px;background:#000;max-height:280px;object-fit:cover}input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #d5ddd8;width:100%;margin:6px 0}button{background:#1e5a46;color:#fff;border:0;font-weight:700}button.g{background:#62736c}a{color:#1e5a46}.s{color:#62736c;font-size:13px}.e{color:#b3402a;font-weight:600}</style></head>
+<body><main id="a">…</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,getDocs,collection,query,where,limit,runTransaction,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t}from"./i18n.js";
+const $=s=>document.querySelector(s),A=$("#a"),msg=(h,x)=>{A.innerHTML=`<h1>${h}</h1><p>${x}</p><button onclick="location.reload()">↻</button>`};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const errText=e=>({"permission-denied":"Firestore rules: firebase deploy --only firestore:rules","unavailable":"Offline","failed-precondition":"Firestore Database?","auth/operation-not-allowed":"Email/Password not enabled","auth/network-request-failed":"Network","auth/invalid-api-key":"config.js apiKey"}[e&&e.code]||("Error: "+((e&&(e.code||e.message))||e)));
+const{firebaseConfig}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){msg("config.js","config.js missing / placeholders");throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app);
+let stream,tm,busy=false,cams=[],ci=0,seen={v:"",t:0};
+const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+const bd=(()=>{try{return"BarcodeDetector"in window?new BarcodeDetector({formats:["qr_code"]}):null}catch(e){return null}})();
+const st=(k,bad,x)=>{const p=$("#st");if(p){p.textContent=t(k)+(x?" ("+x+")":"");p.className=bad?"e":"s"}};
+function stop(){clearInterval(tm);if(stream)stream.getTracks().forEach(x=>x.stop());stream=null}
+onAuthStateChanged(au,async u=>{stop();if(!u)return login();let r=null;
+try{const s=await getDoc(doc(db,"staff",u.uid));r=s.exists()?s.data():null}catch(e){return msg("Error",errText(e))}
+const role=String(r&&r.role||"").trim().toLowerCase();
+if(role!="cashier"&&role!="admin"){A.innerHTML=`<h1>${t("noperm")}</h1><p>${r?t("role",{r:esc(role||"—")}):"staff/UID ?"}</p><p class="s">UID: ${esc(u.uid)}<br>${esc(u.email||"")}</p><button id="lo">${t("out")}</button>`;$("#lo").onclick=()=>signOut(au);return}
+main()},e=>msg("Auth",errText(e)));
+function login(){A.innerHTML=`<h1>${t("login")}</h1><input id="e" type="email" placeholder="${t("email")}"><input id="p" type="password" placeholder="${t("pass")}"><button id="b">${t("login")}</button><p class="s">${t("staffNote")}</p>`;
+$("#b").onclick=()=>signInWithEmailAndPassword(au,$("#e").value.trim(),$("#p").value).catch(e=>alert(errText(e)))}
+function main(){A.innerHTML=`<h1>${t("scan")}</h1><video id="v" playsinline muted></video><p id="st" class="s" role="status"></p><button id="sw" class="g" style="display:none">${t("switch")}</button><p id="dg" class="s"></p><button id="ph" class="g">📷 ${t("photo")}</button><input id="pf" type="file" accept="image/*" capture="environment" style="display:none"><p class="s">${t("hint")}</p><input id="m" placeholder="${t("ph")}"><button id="go">${t("find")}</button><div id="r"></div><p><a href="admin.html">⚙️</a> · <a href="#" id="lo">${t("out")}</a> · <a href="scantest.html">🔧</a></p>`;
+$("#go").onclick=()=>look($("#m").value);$("#lo").onclick=e=>{e.preventDefault();signOut(au)};
+$("#sw").onclick=()=>{ci=(ci+1)%cams.length;cam(cams[ci].deviceId)};$("#ph").onclick=()=>$("#pf").click();$("#pf").onchange=e=>{photo(e.target.files[0]);e.target.value=""};cam()}
+async function cam(id){stop();st("camStart");
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return st("nocam",1,"HTTPS?");
+if(!bd&&!window.jsQR)st("nolib",1);
+try{const vc={width:{ideal:1280},height:{ideal:720}};
+stream=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{...vc,deviceId:{exact:id}}:{...vc,facingMode:{ideal:"environment"}}});
+const v=$("#v");v.srcObject=stream;await v.play();
+cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=="videoinput");
+const cur=stream.getVideoTracks()[0].getSettings().deviceId;ci=Math.max(0,cams.findIndex(d=>d.deviceId==cur));
+$("#sw").style.display=cams.length>1?"":"none";st("camReady");tm=setInterval(tick,250)}
+catch(e){st(e.name=="NotAllowedError"||e.name=="SecurityError"?"denied":e.name=="NotFoundError"||e.name=="OverconstrainedError"?"nocam":"err",1,e.name)}}
+let fr=0,sc=false;
+const qrjs=(src,w,h)=>{cx.drawImage(src,0,0,w,h);const q=jsQR(cx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:"attemptBoth"});return q&&q.data};
+async function decode(v,k){let r=null;
+if(bd){try{const c=await bd.detect(v);if(c.length)r=c[0].rawValue}catch(e){}}
+if(!r&&window.jsQR){const W=[Math.min(v.videoWidth,1024),Math.min(v.videoWidth,480)][k%2],h=Math.round(v.videoHeight*W/v.videoWidth);cv.width=W;cv.height=h;r=qrjs(v,W,h)}
+return r}
+async function tick(){const v=$("#v");if(sc||busy||!v||v.readyState<2||!v.videoWidth)return;sc=true;fr++;
+try{const dg=$("#dg");if(dg)dg.textContent=`BarcodeDetector:${bd?"✓":"✗"} jsQR:${window.jsQR?"✓":"✗"} ${v.videoWidth}x${v.videoHeight} #${fr}`;
+const c=await decode(v,fr);if(!c)return;const n=Date.now();if(c==seen.v&&n-seen.t<4000)return;seen={v:c,t:n};st("qrDet");look(c)}
+catch(e){st("err",1,e.message)}finally{sc=false}}
+async function photo(f){if(!f)return;const im=await createImageBitmap(f).catch(()=>null);if(!im)return st("err",1,"image");
+const k=Math.min(1,1280/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k);cv.width=w;cv.height=h;let r=null;
+if(bd){try{const c=await bd.detect(im);if(c.length)r=c[0].rawValue}catch(e){}}
+if(!r&&window.jsQR)r=qrjs(im,w,h);if(r)look(r);else st("badqr",1,"—")}
+async function look(x){x=String(x||"").trim();if(!x||busy)return;busy=true;try{let id=null,d;const dg=x.replace(/\D/g,"");
+const um=/^[A-Za-z0-9]{20,40}$/.test(x)?x:(x.match(/\b[A-Za-z0-9]{28}\b/)||[])[0];
+if(um){const s=await getDoc(doc(db,"customers",um));if(s.exists()){id=s.id;d=s.data()}}
+else if(dg.length>=8&&!/[^\d\s+\-]/.test(x)){const d8=dg.slice(-8),q=await getDocs(query(collection(db,"customers"),where("phone","in",[d8,"216"+d8]),limit(1)));if(!q.empty){id=q.docs[0].id;d=q.docs[0].data()}}
+else{st("badqr",1,x.slice(0,40));busy=false;return}
+if(!id){st("nf",1,(um||x).slice(0,14));busy=false;return}
+st("found");card(id,d)}catch(e){st("err",1,errText(e));busy=false}}
+function card(id,d){$("#r").innerHTML=`<h2>${esc(d.name)}</h2><p>${t("stamps")}: ${d.stamps}/10 · ${t("free")}: ${d.free}</p><button id="a1">${t("add")}</button>${d.free?`<button id="rd">${t("use")}</button>`:""}<button id="nx" class="g">${t("next")}</button>`;
+$("#a1").onclick=()=>upd(id,1);if(d.free)$("#rd").onclick=()=>upd(id,0);$("#nx").onclick=()=>{$("#r").innerHTML="";$("#m").value="";seen={v:"",t:0};busy=false;st("camReady")}}
+async function upd(id,add){const r=doc(db,"customers",id);try{await runTransaction(db,async tx=>{const d=(await tx.get(r)).data();let s=d.stamps,f=d.free;
+if(add){s++;if(s>=10){s=0;f++}}else{if(f<=0)throw new Error("no free");f--}tx.update(r,{stamps:s,free:f,lastVisit:serverTimestamp()})});
+const n=await getDoc(r);card(id,n.data())}catch(e){alert(errText(e))}}
+</script></body></html>

@@ -1,0 +1,10 @@
+const C="toz13",F=["./","index.html","admin.html","cashier.html","gps.html","broadcast.html","poster.html","i18n.js","push.js","manifest.json"];
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>c.add(f).catch(()=>0)))))});
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);
+if(r.method!="GET"||(u.origin!=location.origin&&u.hostname!="www.gstatic.com"))return;
+e.respondWith(fetch(r).then(x=>{if(x.ok){const y=x.clone();caches.open(C).then(c=>c.put(r,y))}return x}).catch(()=>caches.match(r)))});
+self.addEventListener("push",e=>{let p={};try{p=e.data?e.data.json():{}}catch(x){p={}}const d=p.data||p.notification||p;
+e.waitUntil(self.registration.showNotification(d.title||"Tozorous Coffee",{body:d.body||"",icon:"icon-192.png",badge:"icon-192.png",tag:d.tag||"toz-broadcast",data:{url:d.url||"./index.html"}}))});
+self.addEventListener("notificationclick",e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||"./index.html";
+e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>{for(const c of l)if("focus"in c)return c.focus();return clients.openWindow(u)}))});

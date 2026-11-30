@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function staff() {
+      return request.auth != null && exists(/databases/$(db)/documents/staff/$(request.auth.uid));
+    }
+    function admin() {
+      return staff() && get(/databases/$(db)/documents/staff/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /customers/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || staff());
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.stamps == 0 && request.resource.data.free == 0;
+      allow update: if staff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stamps','free','lastVisit'])
+        && request.resource.data.stamps >= 0 && request.resource.data.stamps <= 9
+        && request.resource.data.free >= 0 && request.resource.data.free <= resource.data.free + 1;
+      allow delete: if false;
+    }
+    match /staff/{u} { allow read: if request.auth != null && request.auth.uid == u; }
+    match /settings/{id} {
+      allow read: if request.auth != null;
+      allow write: if admin();
+    }
+    match /announcements/{id} {
+      allow read: if request.auth != null;
+      allow create: if admin() && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.body is string && request.resource.data.body.size() <= 300;
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sent','failed','tokens','sentAt']);
+      allow delete: if admin();
+    }
+    match /fcmTokens/{token} {
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow read: if admin();
+      allow delete: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
+  }
+}

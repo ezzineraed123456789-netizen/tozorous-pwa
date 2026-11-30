@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – Admin</title><meta name="theme-color" content="#1e5a46">
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif}main{max-width:640px;margin:auto;padding:44px 16px 30px}h1{font-size:22px}h2{font-size:15px;margin:20px 0 6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.c{display:flex;flex-direction:column;gap:6px;padding:16px;background:#fff;border:1px solid #d5ddd8;border-radius:14px;text-decoration:none;color:inherit;font-size:28px;box-shadow:inset 0 4px 0 #1e5a46}.c b{font-size:15px}
+input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #d5ddd8;width:100%;box-sizing:border-box;margin:3px 0}button{background:#1e5a46;color:#fff;border:0;font-weight:700}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.kv div{background:#fff;border:1px solid #d5ddd8;border-radius:10px;padding:10px}.kv small{display:block;color:#62736c}.kv b{font-size:22px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #d5ddd8}.row small{display:block;color:#62736c}.no{color:#b3402a}.mu{color:#62736c}</style></head>
+<body><main id="a">…</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,doc,getDoc,onSnapshot,query,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t}from"./i18n.js";
+const $=s=>document.querySelector(s),A=$("#a"),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const errT=e=>({"permission-denied":"permission-denied → firebase deploy --only firestore:rules","unavailable":"Offline","auth/operation-not-allowed":"Email/Password not enabled","auth/network-request-failed":"Network","auth/invalid-credential":"Email / mot de passe ?"}[e&&e.code]||String((e&&(e.code||e.message))||e));
+const{firebaseConfig}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){A.textContent="config.js missing / placeholders";throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app);let C=[],Q="",unc=null;
+onAuthStateChanged(au,async u=>{if(unc){unc();unc=null}if(!u)return login();let r=null;
+try{const s=await getDoc(doc(db,"staff",u.uid));r=s.exists()?s.data():null}catch(e){A.innerHTML=`<h1>⚠️</h1><p class="no">${esc(errT(e))}</p><button id="lo">${t("out")}</button>`;$("#lo").onclick=()=>signOut(au);return}
+const role=String(r&&r.role||"").trim().toLowerCase();
+if(role!="admin"){A.innerHTML=`<h1>${t("noperm")}</h1><p>${r?t("a_need",{r:esc(role||"—")}):"staff/UID ?"}</p><p class="mu">UID: ${esc(u.uid)}<br>${esc(u.email||"")}</p><button id="lo">${t("out")}</button>`;$("#lo").onclick=()=>signOut(au);return}
+dash()},e=>{A.textContent=errT(e)});
+function login(){A.innerHTML=`<h1>☕ Tozorous</h1><input id="e" type="email" placeholder="${t("email")}"><input id="p" type="password" placeholder="${t("pass")}"><button id="b">${t("login")}</button><p class="mu">${t("staffNote")}</p>`;
+$("#b").onclick=()=>signInWithEmailAndPassword(au,$("#e").value.trim(),$("#p").value).catch(e=>alert(errT(e)))}
+function dash(){A.innerHTML=`<h1>☕ Tozorous</h1><div class="cards"><a class="c" href="gps.html">📍<b>${t("a_gps")}</b></a><a class="c" href="broadcast.html">📣<b>${t("a_bc")}</b></a><a class="c" href="cashier.html">📷<b>${t("a_scan")}</b></a><a class="c" href="poster.html">🖨<b>${t("a_poster")}</b></a></div>
+<div class="kv"><div><small>${t("a_tot")}</small><b id="k1">…</b></div><div><small>${t("a_free")}</small><b id="k2">…</b></div></div><div id="wn"></div><h2>${t("a_cust")}</h2><input id="sq" placeholder="${t("a_srch")}"><div id="rl"></div><p><a href="#" id="lo">${t("out")}</a></p>`;
+$("#lo").onclick=e=>{e.preventDefault();signOut(au)};$("#sq").oninput=e=>{Q=e.target.value.trim().toLowerCase();list()};
+unc=onSnapshot(query(collection(db,"customers"),limit(500)),s=>{C=s.docs.map(d=>({id:d.id,...d.data()}));list()},e=>{$("#rl").innerHTML=`<p class="no">${esc(errT(e))}</p>`})}
+const row=c=>`<div class="row"><div><b>${esc(c.name||"—")}</b><small>${esc(c.phone||"")}</small></div><span>☕ ${c.stamps||0}/10</span>${c.free>0?`<b>🎉 ${c.free}</b>`:""}</div>`;
+function list(){const w=C.filter(c=>c.free>0),f=C.filter(c=>!Q||(c.name||"").toLowerCase().includes(Q)||(c.phone||"").includes(Q)).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
+$("#k1").textContent=C.length;$("#k2").textContent=w.reduce((s,c)=>s+c.free,0);$("#wn").innerHTML=w.length?`<h2>🎉 ${t("a_win")}</h2>`+w.map(row).join(""):"";$("#rl").innerHTML=f.map(row).join("")}
+</script></main></body></html>

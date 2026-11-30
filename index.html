@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e5a46"><title>Tozorous Coffee</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:24px 18px}h1{font-size:22px}#q{display:inline-block;background:#fff;padding:12px;border-radius:12px;margin:10px}
+.g{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}.g i{font-style:normal;padding:12px 0;border-radius:50%;background:#d5ddd8;opacity:.45;font-size:22px}
+.g i.on{background:#1e5a46;opacity:1}.fr{background:#e3a008;border-radius:10px;padding:12px;font-weight:800;margin:10px 0}
+input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #d5ddd8;width:100%;margin:6px 0}button{background:#1e5a46;color:#fff;border:0;font-weight:700}.an{background:#fff;border-radius:10px;padding:10px;margin:8px 0;text-align:start;border-inline-start:4px solid #e3a008;font-size:14px}.an small{display:block;color:#62736c}</style></head>
+<body><main id="a">جاري التحميل...</main>
+<script>setTimeout(function(){var a=document.getElementById("a");if(a&&a.textContent.indexOf("جاري")==0)a.innerHTML="<h1>ما تحمّلتش</h1><p>تأكد من config.js ومن تفعيل Authentication وFirestore في Firebase، وعاود.</p><button onclick=\"location.reload()\">عاود</button>"},10000)</script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t,lang}from"./i18n.js";import{enablePush,pushState}from"./push.js";
+const $=s=>document.querySelector(s),A=$("#a"),msg=(h,x)=>{A.innerHTML=`<h1>${h}</h1><p>${x}</p><button onclick="location.reload()">عاود</button>`};
+const errText=e=>({"permission-denied":"الصلاحيات (Firestore rules) ما خلّاتش الدخول. اعمل: firebase deploy --only firestore:rules","unavailable":"ما فماش اتصال بالسيرفر.","failed-precondition":"Firestore Database مازالت ما تعملتش في Firebase Console.","auth/operation-not-allowed":"Email/Password ما مفعّلش في Authentication.","auth/network-request-failed":"مشكلة في الأنترنت.","auth/invalid-api-key":"apiKey في config.js غالط."}[e&&e.code]||("خطأ: "+((e&&(e.code||e.message))||e)));
+const{firebaseConfig,SHOP,vapidKey}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){msg("config.js ناقص","حط إعدادات Firebase الحقيقية في config.js وأعد النشر.");throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app);
+let uid,last=0,un;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+onAuthStateChanged(au,u=>{un&&un();if(!u)return auth();uid=u.uid;subGps();subAnn();un=onSnapshot(doc(db,"customers",uid),s=>s.exists()?show(s.data()):join(),e=>msg("ما قدرناش نحمّلو بياناتك",errText(e)))},e=>msg("مشكلة في الدخول",errText(e)));
+const mail=p=>p.replace(/\D/g,"")+"@tozorous.app";
+function auth(reg){A.innerHTML=`<h1>${reg?"حساب جديد":"دخول"} ☕</h1>${reg?'<input id="n" placeholder="الاسم">':""}<input id="ph" type="tel" inputmode="tel" placeholder="رقم التلفون"><input id="pw" type="password" placeholder="كلمة السر (6 حروف على الأقل)"><button id="b">${reg?"سجل":"دخول"}</button><p><a href="#" id="sw">${reg?"عندي حساب":"حساب جديد"}</a></p>`;
+$("#sw").onclick=e=>{e.preventDefault();auth(!reg)};
+$("#b").onclick=async()=>{const ph=$("#ph").value,pw=$("#pw").value;if(ph.replace(/\D/g,"").length<8)return alert("رقم التلفون غلط");
+try{if(reg){const n=$("#n").value.trim();if(!n)return alert("اكتب الاسم");const c=await createUserWithEmailAndPassword(au,mail(ph),pw);await setDoc(doc(db,"customers",c.user.uid),{name:n,phone:ph.replace(/\D/g,""),stamps:0,free:0,lastVisit:null})}else await signInWithEmailAndPassword(au,mail(ph),pw)}
+catch(e){alert(e.code=="auth/email-already-in-use"?"الرقم هذا مسجل، اعمل دخول":e.code=="auth/weak-password"?"كلمة السر قصيرة":["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-email"].includes(e.code)?"غلط في الرقم ولا كلمة السر":errText(e))}}}
+function join(){A.innerHTML='<h1>مرحبا بيك ☕</h1><p>اكتب اسمك وابدا تجمع الختمات</p><input id="n" placeholder="الاسم"><button id="b">سجل</button>';
+$("#b").onclick=async()=>{const n=$("#n").value.trim();if(n)try{await setDoc(doc(db,"customers",uid),{name:n,phone:(au.currentUser.email||"").split("@")[0],stamps:0,free:0,lastVisit:null})}catch(e){alert(errText(e))}}}
+function show(d){last=d.lastVisit?d.lastVisit.toMillis():0;
+A.innerHTML=`<h1>أهلا ${esc(d.name)}</h1><div id="q"></div><p>وري الـ QR للكاشي مع كل قهوة. القهوة العاشرة مجانا!</p><div class="g">${Array.from({length:10},(_,i)=>`<i class="${i<d.stamps?"on":""}">${i==9?"🎁":"☕"}</i>`).join("")}</div>${d.free?`<div class="fr">عندك ${d.free} قهوة مجانية 🎉</div>`:""}<div id="an"></div><div id="ih"></div><button id="nt">${t("allow")}</button><button id="lo" style="background:#62736c">خروج</button><p id="gs" style="color:#62736c;font-size:13px"></p><p id="gd" style="color:#62736c;font-size:12px"></p><p id="pst" style="color:#62736c;font-size:12px"></p><div id="nb"></div>`;
+new QRCode($("#q"),{text:uid,width:180,height:180});$("#nt").onclick=enable;$("#lo").onclick=()=>signOut(au);firstRun();annUI();ihint();pushState().then(k=>{const e=$("#pst");if(e)e.textContent=t(k)})}
+const rad=x=>x*Math.PI/180;
+function dist(a,b,c,d){const R=6371000,x=rad(c-a),y=rad(d-b),h=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+let GS={enabled:true,lat:SHOP.lat,lng:SHOP.lng,radius:SHOP.radius,acc:100,cooldownMin:240,visitHours:24,name:"Tozorous Coffee"},ws=null,gk="gpsWhy",gx="",gd="",hits=0,miss=0,subbed=false,annSub=false,ANN=[];
+const ps=()=>{try{return JSON.parse(localStorage.gpsSt||"{}")}catch(e){return{}}},sps=o=>{localStorage.gpsSt=JSON.stringify(o)};
+const gs=(k,x)=>{gk=k;gx=x||"";const p=$("#gs");if(p)p.textContent=t(k)+(x?" ("+x+")":"");const d=$("#gd");if(d)d.textContent=gd};
+function subGps(){if(subbed)return;subbed=true;onSnapshot(doc(db,"settings","gps"),s=>{if(s.exists())GS={...GS,...s.data()}},()=>{})}
+const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),standalone=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+function ihint(){const e=$("#ih");if(e)e.innerHTML=iOS&&!standalone?`<div class="an">${t("iosHint")}</div>`:""}
+function banner(x){const e=$("#nb");if(e)e.innerHTML=x?`<div class="an" style="background:#e3a008">${x}</div>`:""}
+const nearMsg=()=>GS["msg_"+lang()]||GS.msg||t("notifDefault");
+async function localNotify(title,body,tag){banner("<b>"+esc(title)+"</b><br>"+esc(body));if(!("Notification"in window)||Notification.permission!="granted")return;
+try{const r=await navigator.serviceWorker.ready;r.showNotification(title,{body,icon:"icon-192.png",tag:tag||"toz-"+Date.now()})}catch(e){}}
+function annUI(){const e=$("#an");if(e)e.innerHTML=ANN.slice(0,3).map(a=>`<div class="an"><b>📣 ${esc(a.title)}</b><br>${esc(a.body)}${a.url?` <a href="${esc(a.url)}">→</a>`:""}<small>${new Date(a.at).toLocaleDateString()}</small></div>`).join("")}
+function subAnn(){if(annSub)return;annSub=true;onSnapshot(query(collection(db,"announcements"),orderBy("at","desc"),limit(10)),s=>{ANN=s.docs.map(d=>d.data()).filter(a=>!a.targetUid);annUI();
+const top=ANN[0],seen=localStorage.annSeen||"";if(top&&seen&&top.id!=seen&&Date.now()-top.at<6e4&&!localStorage.fcmTok)localNotify(top.title,top.body,"toz-"+top.id);if(top)localStorage.annSeen=top.id},()=>{})}
+// First time on this phone only: location prompt right away, notification prompt right away (or on the first tap where the OS requires a tap).
+function firstRun(){if(localStorage.permAsked){autoGps();if("Notification"in window&&Notification.permission=="granted")enablePush(app,db,uid,lang(),vapidKey).then(k=>{const e=$("#pst");if(e)e.textContent=t(k)}).catch(()=>{});return}
+permBox()}
+function permBox(){const L=lang(),T={fr:["Activez les alertes ☕","Pour recevoir nos offres et un rappel quand vous passez près du café, autorisez les notifications et la localisation.","Continuer"],ar:["فعّل التنبيهات ☕","باش توصلك العروض والأحداث وتنبيه كي تقرب من القهوة، اقبل الإشعارات والموقع.","كمّل"],en:["Turn on alerts ☕","To get our offers and a reminder when you're near the café, allow notifications and location.","Continue"]}[L]||[];const x=T.length?T:["Turn on alerts ☕","Allow notifications and location.","Continue"];
+const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:99;padding:20px";
+d.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px;max-width:340px"><h2 style="margin:0 0 8px">'+x[0]+'</h2><p style="margin:0 0 16px;line-height:1.6">'+x[1]+'</p><button id="pb" style="width:100%;padding:13px;border:0;border-radius:10px;background:#1e5a46;color:#fff;font:inherit;font-weight:700">'+x[2]+'</button></div>';
+document.body.appendChild(d);
+$("#pb").onclick=()=>{localStorage.permAsked="1";d.remove();if("geolocation"in navigator)navigator.geolocation.getCurrentPosition(()=>startWatch(),e=>gs(e.code==1?"gpsDenied":e.code==3?"gpsTimeout":"gpsOff"),{enableHighAccuracy:true,timeout:20000});enable()}}
+function autoGps(){gs(gk,gx);if(ws!=null||!navigator.permissions)return;navigator.permissions.query({name:"geolocation"}).then(p=>{if(p.state=="granted")startWatch();else if(p.state=="denied")gs("gpsDenied")}).catch(()=>{})}
+addEventListener("visibilitychange",()=>{if(!document.hidden)autoGps()});
+async function enable(){ // runs from a button tap (required by iOS/Chrome): notifications -> push token -> location
+if("Notification"in window&&Notification.permission=="default")await Notification.requestPermission().catch(()=>{});
+const r=await enablePush(app,db,uid,lang(),vapidKey).catch(()=>"pushErr");const pe=$("#pst");if(pe)pe.textContent=t(r);
+if(!("geolocation"in navigator))return gs("gpsOff");
+navigator.geolocation.getCurrentPosition(()=>startWatch(),e=>gs(e.code==1?"gpsDenied":e.code==3?"gpsTimeout":"gpsOff"),{enableHighAccuracy:true,timeout:20000})}
+function startWatch(){if(ws!=null||!("geolocation"in navigator))return;if(GS.enabled===false)return gs("gpsDisabled");gs("gpsWatching");
+ws=navigator.geolocation.watchPosition(onPos,e=>{ws=null;gs(e.code==1?"gpsDenied":e.code==3?"gpsTimeout":"gpsOff")},{enableHighAccuracy:true,maximumAge:15000,timeout:30000})}
+function onPos(pos){const g=GS,c=pos.coords,d=dist(c.latitude,c.longitude,g.lat,g.lng),n=Date.now();gd=`📍 ${Math.round(d)} m · ±${Math.round(c.accuracy)} m · ${new Date().toLocaleTimeString()}`;
+if(g.enabled===false)return gs("gpsDisabled");if(c.accuracy>g.acc)return gs("gpsWeak",Math.round(c.accuracy)+" m");
+const s=ps();if(d<=g.radius){hits++;miss=0}else if(d>g.radius*1.2){miss++;hits=0}
+if(!s.in&&hits>=2){s.in=true;s.at=n;gs("gpsIn");if(n-(s.nt||0)>=(g.cooldownMin||0)*6e4&&n-last>=(g.visitHours||0)*36e5){s.nt=n;localNotify(g.name||"Tozorous Coffee",nearMsg(),"toz-nearby")}}
+else if(s.in&&miss>=2){s.in=false;gs("gpsOut")}else gs(s.in?"gpsIn":"gpsWatching");sps(s)}
+</script></body></html>

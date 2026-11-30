@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR – Tozorous</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>body{font-family:Cairo,Tahoma,sans-serif;text-align:center;padding:30px;color:#17231f}h1{font-size:34px;color:#1e5a46}#q{display:inline-block;padding:16px;background:#fff;border:6px solid #1e5a46;border-radius:16px;margin:20px}p{font-size:20px}small{color:#62736c}button{font:inherit;padding:10px 24px}@media print{button{display:none}}</style></head><body>
+<h1>Tozorous Coffee ☕</h1><p>سكاني وسجل، وكل 10 قهوات: وحدة مجانا!</p><div id="q"></div><p><small id="u"></small></p><button onclick="print()">طبع</button>
+<script>var u=location.href.replace(/[^\/]*$/,"")+"index.html";new QRCode(document.getElementById("q"),{text:u,width:260,height:260});document.getElementById("u").textContent=u</script></body></html>

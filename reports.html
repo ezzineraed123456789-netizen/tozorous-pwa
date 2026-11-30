@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – Reports</title><meta name="theme-color" content="#1e5a46">
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif}main{max-width:760px;margin:auto;padding:44px 14px 40px}h1{font-size:20px}h2{font-size:15px;margin:22px 0 6px}
+button,input{font:inherit;border-radius:8px;border:1px solid #d5ddd8;padding:8px 10px;background:#fff;color:inherit}button{background:#1e5a46;color:#fff;border:0;font-weight:700;cursor:pointer}button.g{background:#d5ddd8;color:#17231f}
+.q{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kv div{background:#fff;border-radius:10px;padding:10px;border:1px solid #d5ddd8}.kv small{color:#62736c;display:block}.kv b{font-size:19px}
+.b{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}.b span.l{width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b i{display:block;height:12px;background:#1e5a46;border-radius:6px;min-width:2px}.b em{font-style:normal;margin-inline-start:auto;font-weight:700;white-space:nowrap}
+.no{color:#b3402a}.mu{color:#62736c;font-size:12px}</style></head><body><main id="a">…</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,doc,getDoc,getDocs,query,where,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t}from"./i18n.js";import{buildReport}from"./reports.js";
+const $=s=>document.querySelector(s),A=$("#a"),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const{firebaseConfig}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){A.textContent="config.js missing";throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app),f3=x=>(Math.round(x*1000)/1000).toFixed(3),ymd=d=>d.toLocaleDateString("en-CA");
+const today=new Date();let F=ymd(new Date(today.getFullYear(),today.getMonth(),1)),T=ymd(today),RP=null,SALES=[];
+onAuthStateChanged(au,async u=>{if(!u){A.innerHTML=`<h1>${t("r_title")}</h1><p>${t("needLogin")}</p><a href="admin.html">admin.html</a>`;return}
+try{const s=await getDoc(doc(db,"staff",u.uid));if(!s.exists()||String(s.data().role||"").trim().toLowerCase()!="admin"){A.innerHTML=`<h1>${t("needAdmin")}</h1>`;return}}catch(e){A.textContent=e.code||e.message;return}load()});
+const P=(a,b)=>{F=a;T=b;load()};
+function presets(){const d=new Date(),y=n=>{const x=new Date();x.setDate(x.getDate()-n);return ymd(x)};return`<div class="q"><button class="g" onclick="pr('t')">${t("r_today")}</button><button class="g" onclick="pr('y')">${t("r_yest")}</button><button class="g" onclick="pr('7')">${t("r_7")}</button><button class="g" onclick="pr('m')">${t("r_mon")}</button><button class="g" onclick="pr('l')">${t("r_lmon")}</button><button class="g" onclick="pr('yr')">${t("r_yr")}</button></div>
+<div class="q"><label>${t("r_from")} <input type="date" id="f" value="${F}"></label><label>${t("r_to")} <input type="date" id="t" value="${T}"></label><button onclick="go()">${t("r_go")}</button><button class="g" onclick="csv()">${t("r_csv")}</button></div>`}
+async function load(){A.innerHTML=`<h1>📊 ${t("r_title")}</h1>${presets()}<p id="st" class="mu">…</p><div id="out"></div>`;
+try{const t0=new Date(F+"T00:00:00").getTime(),t1=new Date(T+"T23:59:59").getTime();
+const[s,p,r,i,w,sh]=await Promise.all([getDocs(query(collection(db,"sales"),where("date",">=",F),where("date","<=",T),limit(5000))),getDocs(collection(db,"products")),getDocs(collection(db,"recipes")),getDocs(collection(db,"inventory")),
+getDocs(query(collection(db,"wasteLogs"),where("at",">=",t0),where("at","<=",t1),limit(2000))),getDocs(query(collection(db,"shifts"),where("openedAt",">=",t0),where("openedAt","<=",t1),limit(500)))]);
+const mp=q=>Object.fromEntries(q.docs.map(d=>[d.id,d.data()]));SALES=s.docs.map(d=>d.data());
+RP=buildReport(SALES,{products:mp(p),recipes:mp(r),inventory:mp(i),waste:w.docs.map(d=>d.data()),shifts:sh.docs.map(d=>d.data()).sort((a,b)=>a.openedAt-b.openedAt)});show(SALES.length>=5000)}catch(e){$("#st").textContent=(e.code||e.message)}}
+function bars(o,fmt){const k=Object.keys(o).sort(),mx=Math.max(...k.map(x=>o[x].total),1);return k.length?k.map(x=>`<div class="b"><span class="l" title="${esc(x)}">${esc(fmt?fmt(x):x)}</span><i style="width:${Math.max(2,o[x].total/mx*55)}%"></i><em>${f3(o[x].total)} <small class="mu">(${o[x].count})</small></em></div>`).join(""):`<p class="mu">${t("r_none")}</p>`}
+function show(cap){const r=RP;$("#st").textContent=cap?"⚠️ 5000+":"";const kv=(a,b,c)=>`<div><small>${a}</small><b class="${c||""}">${b}</b></div>`;
+const dayK=Object.keys(r.byDay).length>1,prod=Object.entries(r.byProduct).sort((a,b)=>b[1].rev-a[1].rev),cat=Object.entries(r.byCat).sort((a,b)=>b[1].rev-a[1].rev);
+$("#out").innerHTML=`<div class="kv">${kv(t("r_rev"),f3(r.revenue)+" DT")}${kv(t("r_cnt"),r.count)}${kv(t("r_avg"),f3(r.avg))}${kv(t("r_disc"),f3(r.discounts))}${kv(t("r_ref"),r.refunds.count+" · "+f3(r.refunds.amount),"no")}${kv(t("r_items"),r.itemsQty)}${kv(t("r_waste"),r.waste.count+" · "+f3(r.waste.cost),"no")}</div>
+<h2>${dayK?t("r_day"):t("r_hour")}</h2>${bars(dayK?r.byDay:r.byHour,dayK?null:x=>x+":00")}<h2>${t("r_meth")}</h2>${bars(r.byMethod,x=>x=="cash"?t("p_cash"):x=="card"?t("p_card"):x)}<h2>${t("r_cash")}</h2>${bars(r.byCashier)}
+<h2>${t("r_cat")}</h2>${cat.map(([k,v])=>`<div class="b"><span class="l">${esc(k)}</span><em>${v.qty} · ${f3(v.rev)}</em></div>`).join("")||`<p class="mu">${t("r_none")}</p>`}
+<h2>${t("r_prod")}</h2>${prod.map(([k,v])=>`<div class="b"><span class="l" style="width:130px" title="${esc(k)}">${esc(k)}</span><em>${v.qty} · ${f3(v.rev)} · <span class="${v.profit<0?"no":""}">${f3(v.profit)}</span></em></div>`).join("")||`<p class="mu">${t("r_none")}</p>`}<p class="mu">${t("r_note")}</p>
+<h2>${t("r_shifts")}</h2>`+(r.shifts.length?r.shifts.map(s=>`<div class="b"><span class="l" style="width:150px">${new Date(s.openedAt).toLocaleString()}</span><span>${esc(s.openedBy||"")}</span><em class="${s.diff<0?"no":""}">${s.status=="closed"?t("s_diff")+" "+f3(s.diff):t("s_state")}</em></div>`).join(""):`<p class="mu">${t("r_none")}</p>`)}
+function pr(k){const d=new Date(),y=d.getFullYear(),m=d.getMonth(),ad=n=>ymd(new Date(y,m,d.getDate()+n));
+if(k=="t")P(ad(0),ad(0));else if(k=="y")P(ad(-1),ad(-1));else if(k=="7")P(ad(-6),ad(0));else if(k=="m")P(ymd(new Date(y,m,1)),ad(0));else if(k=="l")P(ymd(new Date(y,m-1,1)),ymd(new Date(y,m,0)));else P(y+"-01-01",ad(0))}
+function csv(){const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',rows=[["receipt","date","hour","cashier","method","customer","subtotal","discount","total","status","items"]];
+for(const s of SALES)rows.push([s.receipt||s.id,s.date,s.h,s.by,s.pay&&s.pay.method,s.customer&&s.customer.name,s.sub??"",s.discount&&s.discount.amount||0,s.total,s.cancelled?"refunded":"paid",(s.items||[]).map(i=>i.name+" x"+i.q).join("; ")]);
+const b=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`tozorous_sales_${F}_${T}.csv`;a.click()}
+Object.assign(window,{pr,csv,go:()=>P($("#f").value||F,$("#t").value||T)});
+</script></main></body></html>

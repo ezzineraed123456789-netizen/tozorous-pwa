@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – GPS</title><meta name="theme-color" content="#1e5a46">
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Cairo,Tahoma,sans-serif}main{max-width:560px;margin:auto;padding:44px 16px 30px}
+h2{font-size:16px;margin:22px 0 8px}label{display:block;font-size:13px;color:#62736c;margin-top:8px}input,textarea,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #d5ddd8;width:100%;margin:3px 0}
+button{background:#1e5a46;color:#fff;border:0;font-weight:700;cursor:pointer}button.g{background:#62736c}.r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.q{display:flex;gap:6px;flex-wrap:wrap}.q button{width:auto;padding:6px 12px;background:#d5ddd8;color:#17231f}
+dl{margin:0}dt{color:#62736c;font-size:13px;margin-top:8px}dd{margin:0;font-weight:600;word-break:break-all}.ok{color:#1e5a46}.no{color:#b3402a}</style></head>
+<body><main id="a">…</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t,lang}from"./i18n.js";
+const $=s=>document.querySelector(s),A=$("#a"),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const{firebaseConfig,SHOP}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){A.textContent="config.js missing";throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app);
+const rad=x=>x*Math.PI/180,dist=(a,b,c,d)=>{const x=rad(c-a),y=rad(d-b),h=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return 2*6371000*Math.asin(Math.sqrt(h))};
+let G={enabled:true,name:"Tozorous Coffee",lat:SHOP.lat,lng:SHOP.lng,radius:SHOP.radius,acc:100,cooldownMin:240,visitHours:24,msg:t("notifDefault")};
+onAuthStateChanged(au,async u=>{if(!u){A.innerHTML=`<h1>${t("gTitle")}</h1><p>${t("needLogin")}</p><a href="admin.html">admin.html</a>`;return}
+try{const s=await getDoc(doc(db,"staff",u.uid));if(!s.exists()||String(s.data().role||"").trim().toLowerCase()!="admin"){A.innerHTML=`<h1>${t("needAdmin")}</h1>`;return}
+const g=await getDoc(doc(db,"settings","gps"));if(g.exists())Object.assign(G,g.data())}catch(e){A.textContent=(e.code||e.message);return}panel()});
+const f=(id,k,ty="number")=>`<label>${t(k)}<input id="${id}" type="${ty}" step="any" inputmode="decimal" value="${esc(G[id])}"></label>`;
+function panel(){A.innerHTML=`<h1>📍 ${t("gTitle")}</h1><label><input id="enabled" type="checkbox" style="width:auto" ${G.enabled!==false?"checked":""}> ${t("enabled")}</label>
+<label>${t("shop")}<input id="name" value="${esc(G.name)}"></label><div class="r">${f("lat","lat")}${f("lng","lng")}</div>
+<div class="r">${f("radius","radius")}${f("acc","acc")}</div><div class="q"><span class="no" style="font-size:13px">${t("custom")}:</span>${[50,100,200,300].map(x=>`<button data-r="${x}">${x} m</button>`).join("")}</div>
+<div class="r">${f("cooldownMin","cool")}${f("visitHours","visit")}</div>${["fr","ar","en"].map(l=>`<label>${t("msg")} (${l.toUpperCase()})<textarea id="msg_${l}" rows="2">${esc(G["msg_"+l]||(l==lang()?G.msg:"")||"")}</textarea></label>`).join("")}<p class="mu"><a href="broadcast.html">📣 ${t("bTitle")}</a></p>
+<button id="sv">${t("save")}</button><p id="ok" class="ok"></p>
+<h2>🧪 Diagnostics</h2><div class="q"><button id="b1">${t("test")}</button><button id="b2">${t("ntest")}</button><button id="b3">${t("calc")}</button><button id="b4">${t("sim")}</button></div>
+<div class="r"><label>${t("lat")} (test)<input id="tl" type="number" step="any"></label><label>${t("lng")} (test)<input id="tg" type="number" step="any"></label></div><dl id="dg"></dl><p class="no" id="dm"></p>`;
+document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>$("#radius").value=b.dataset.r);
+$("#sv").onclick=async()=>{const n=k=>parseFloat($(k).value),o={enabled:$("#enabled").checked,name:$("#name").value.trim(),lat:n("#lat"),lng:n("#lng"),radius:n("#radius"),acc:n("#acc"),cooldownMin:n("#cooldownMin"),visitHours:n("#visitHours"),msg_fr:$("#msg_fr").value.trim(),msg_ar:$("#msg_ar").value.trim(),msg_en:$("#msg_en").value.trim(),msg:($("#msg_fr").value||$("#msg_ar").value||$("#msg_en").value).trim()};
+if([o.lat,o.lng,o.radius,o.acc,o.cooldownMin,o.visitHours].some(isNaN)||o.radius<=0||Math.abs(o.lat)>90||Math.abs(o.lng)>180)return alert("Invalid values");
+try{await setDoc(doc(db,"settings","gps"),{...o,updatedAt:serverTimestamp()},{merge:true});Object.assign(G,o);$("#ok").textContent=t("saved")}catch(e){alert(e.code||e.message)}};
+$("#b1").onclick=()=>pos(1);$("#b3").onclick=()=>{const a=parseFloat($("#tl").value),b=parseFloat($("#tg").value);if(isNaN(a)||isNaN(b))return;show({lat:a,lng:b,acc:null})};$("#b2").onclick=()=>notif("[TEST] ");$("#b4").onclick=()=>{$("#dm").textContent=t("simNote");notif("[TEST] ")};diag()}
+async function notif(p){if(!("Notification"in window))return;if(Notification.permission=="default")await Notification.requestPermission();
+if(Notification.permission!="granted")return diag();const r=await navigator.serviceWorker.ready;r.showNotification(p+(G.name||"Tozorous"),{body:G["msg_"+lang()]||G.msg,icon:"icon-192.png",tag:"toz-test"})}
+function pos(){$("#dm").textContent="";navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>show({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),e=>{$("#dm").textContent=t(e.code==1?"gpsDenied":e.code==3?"gpsTimeout":"gpsOff")},{enableHighAccuracy:true,timeout:20000,maximumAge:0}):$("#dm").textContent=t("gpsOff")}
+let cur=null;function show(p){cur=p;p.at=new Date();diag()}
+async function diag(){let gp="?";try{gp=(await navigator.permissions.query({name:"geolocation"})).state}catch(e){}
+const row=(k,v)=>`<dt>${t(k)}</dt><dd>${v}</dd>`,d=cur?dist(cur.lat,cur.lng,G.lat,G.lng):null,ins=d!=null&&d<=G.radius;
+$("#dg").innerHTML=row("perm",gp)+(cur?row("here",cur.lat.toFixed(6)+", "+cur.lng.toFixed(6))+row("accu",cur.acc==null?"—":Math.round(cur.acc)+" m"):"")+row("lat","shop: "+G.lat+", "+G.lng)+row("radius",G.radius+" m")+(d!=null?row("dist",d.toFixed(1)+" m")+row("state",`<span class="${ins?"ok":"no"}">${t(ins?"inside":"outside")}</span>`)+row("last",cur.at.toLocaleString()):"")+row("notifPerm",("Notification"in window)?Notification.permission:"n/a")+row("token",t("tokenNo"))}
+</script></body></html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="ar" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tozorous – Scan test</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';document.head.appendChild(s)"></script>
+<style>body{margin:0;background:#eef2ef;color:#17231f;font-family:Tahoma,sans-serif}main{max-width:560px;margin:auto;padding:16px}button{font:inherit;padding:10px 14px;margin:4px 4px 4px 0;border:0;border-radius:8px;background:#1e5a46;color:#fff;font-weight:700}
+video{width:100%;max-height:260px;background:#000;border-radius:10px}pre{background:#fff;border:1px solid #d5ddd8;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all;font-size:12px;min-height:120px}#q{display:inline-block;background:#fff;padding:8px}</style></head>
+<body><main><h2>🔧 Tozorous – Scan test (بدون login)</h2>
+<button id="b1">1) Self-test (no camera)</button><button id="b2">2) Start camera</button><button id="b3">Copy log</button>
+<video id="v" playsinline muted></video><div id="q"></div><pre id="log"></pre>
+<script>
+var log=document.getElementById("log"),$=function(i){return document.getElementById(i)};function L(m){log.textContent+=m+"\n"}
+addEventListener("load",function(){setTimeout(function(){
+L("UA: "+navigator.userAgent);L("HTTPS: "+isSecureContext+" ("+location.protocol+")");
+L("qrcodejs: "+(window.QRCode?"OK":"MISSING")+" | jsQR: "+(window.jsQR?"OK":"MISSING"));
+L("BarcodeDetector: "+("BarcodeDetector" in window?"yes":"no"));
+if("BarcodeDetector" in window&&BarcodeDetector.getSupportedFormats)BarcodeDetector.getSupportedFormats().then(function(f){L("BD formats: "+f.join(",")+(f.indexOf("qr_code")<0?"  << NO qr_code":""))});
+L("mediaDevices: "+!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))},1500)});
+$("b1").onclick=function(){var txt="Zk3Qp9LmN2vXaR7tUe4YbHc8Wd1F";if(!window.QRCode||!window.jsQR)return L("FAIL self-test: library missing (blocked network / ad-blocker?)");
+var d=$("q");d.innerHTML="";new QRCode(d,{text:txt,width:200,height:200});
+setTimeout(function(){var c=d.querySelector("canvas");if(!c)return L("FAIL: qrcodejs made no canvas");var im=c.getContext("2d").getImageData(0,0,c.width,c.height),r=jsQR(im.data,c.width,c.height,{inversionAttempts:"attemptBoth"});
+L(r&&r.data==txt?"PASS self-test: jsQR decodes a generated QR (libraries OK)":"FAIL self-test: "+(r?r.data:"no decode"))},300)};
+var tm,fr=0,last="";
+$("b2").onclick=async function(){clearInterval(tm);try{
+var s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}),v=$("v");v.srcObject=s;await v.play();
+var tr=s.getVideoTracks()[0];L("camera OK: "+tr.label+" "+JSON.stringify(tr.getSettings()));
+var bd="BarcodeDetector" in window?new BarcodeDetector({formats:["qr_code"]}):null,cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+tm=setInterval(async function(){if(v.readyState<2||!v.videoWidth)return;fr++;var t=null,how="";
+if(bd){try{var c=await bd.detect(v);if(c.length){t=c[0].rawValue;how="BarcodeDetector"}}catch(e){if(fr<3)L("BD error: "+e.message)}}
+if(!t&&window.jsQR){var W=Math.min(v.videoWidth,[1024,480][fr%2]),H=Math.round(v.videoHeight*W/v.videoWidth);cv.width=W;cv.height=H;cx.drawImage(v,0,0,W,H);var im=cx.getImageData(0,0,W,H);
+if(fr==3||fr%40==0){var s2=0,n=0;for(var i=0;i<im.data.length;i+=400){s2+=im.data[i];n++}L("frame #"+fr+" "+v.videoWidth+"x"+v.videoHeight+" brightness~"+Math.round(s2/n)+" (0 = black image)")}
+var q=jsQR(im.data,W,H,{inversionAttempts:"attemptBoth"});if(q){t=q.data;how="jsQR"}}
+if(t&&t!=last){last=t;L("DECODED ("+how+"): "+t.slice(0,80))}},300)}catch(e){L("FAIL camera: "+e.name+" "+e.message)}};
+$("b3").onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(log.textContent).then(function(){L("(copied)")})};
+</script></main></body></html>

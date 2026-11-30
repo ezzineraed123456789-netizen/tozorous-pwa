@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tozorous POS</title><meta name="theme-color" content="#1e5a46">
+<style>:root{--g:#1e5a46;--y:#e3a008;--bg:#eef2ef;--sf:#fff;--ln:#d5ddd8;--mu:#62736c;--tx:#17231f;--rd:#b3402a}
+@media(prefers-color-scheme:dark){:root{--bg:#101815;--sf:#18231f;--ln:#2a3a34;--mu:#93a69d;--tx:#e8efec;--g:#2f7a60}}
+*{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:var(--bg);color:var(--tx)}
+.app{display:grid;grid-template-columns:1fr 390px;height:100vh;height:100dvh}.L{display:flex;flex-direction:column;min-height:0}.Rt{background:var(--sf);border-inline-start:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}
+.top{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--g);color:#fff;flex-wrap:wrap}.top a{color:#fff;text-decoration:none;padding:6px}
+button,input,select{font:inherit;color:inherit}button{border:0;border-radius:10px;padding:9px 12px;background:var(--g);color:#fff;cursor:pointer;font-weight:700;min-height:40px}button.g{background:var(--mu)}button.s{padding:2px 8px;min-height:30px;background:var(--ln);color:var(--tx)}
+input,select{border:1px solid var(--ln);border-radius:8px;padding:9px;background:var(--sf);min-width:0}
+#cats{display:flex;gap:6px;overflow-x:auto;padding:8px 10px}#cats button{background:var(--sf);color:var(--tx);border:1px solid var(--ln);white-space:nowrap}#cats button.on{background:var(--y);color:#17231f;border-color:var(--y)}
+.sb{padding:8px 10px 0}.sb input{width:100%}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:10px;overflow:auto;flex:1;align-content:start}
+.p{background:var(--sf);border:1px solid var(--ln);border-top:5px solid var(--c,var(--g));border-radius:12px;color:var(--tx);text-align:start;padding:0;overflow:hidden;min-height:96px;display:flex;flex-direction:column}
+.p .im{height:70px;background:var(--ln) center/cover}.p div.t{padding:8px 10px;flex:1}.p small{color:var(--mu);display:block}.p.out{opacity:.5}
+#tabs{display:flex;gap:4px;overflow-x:auto;padding:6px}#tabs button{background:var(--ln);color:var(--tx);white-space:nowrap;min-height:34px;padding:4px 10px}#tabs button.on{background:var(--g);color:#fff}
+.cu{display:flex;gap:6px;padding:6px}.cu input{flex:1}.cb{padding:4px 8px;font-size:13px;background:var(--bg)}
+.ls{flex:1;overflow:auto;padding:0 8px}.ln{padding:8px 0;border-bottom:1px solid var(--ln)}.lh{display:flex;gap:6px;align-items:center}.lh b{flex:1}.lq{display:flex;gap:6px;align-items:center;margin-top:4px}.lq input{width:70px;text-align:center}.lq b{margin-inline-start:auto}.nt{width:100%;margin-top:4px}
+.ft{padding:8px;border-top:1px solid var(--ln);display:grid;gap:6px}.kv{display:flex;justify-content:space-between}.tt{font-size:20px;font-weight:800}.dr{display:flex;gap:6px;align-items:center}.dr input{width:90px}.r2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button.pay{background:var(--y);color:#17231f;font-size:18px;min-height:52px;width:100%}.mu{color:var(--mu)}.q{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.q button.on{background:var(--y);color:#17231f}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:10px}#modal.open{display:flex}#mb{background:var(--sf);border-radius:14px;padding:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto}
+label{display:block;font-size:13px;color:var(--mu);margin-top:6px}label input,label select{width:100%}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--ln)}
+#bar{display:none}#rc{display:none}
+@media(max-width:820px){.app{grid-template-columns:1fr}.Rt{position:fixed;inset:0;display:none;z-index:20}.Rt.open{display:flex}#bar{display:block;padding:8px;background:var(--sf);border-top:1px solid var(--ln)}.L{height:100dvh}#grid{padding-bottom:70px}}
+@media print{body>*:not(#rc){display:none!important}#rc{display:block!important;font:12px monospace;color:#000;width:var(--w,58mm);margin:0}#rc hr{border:0;border-top:1px dashed #000}#rc .k{display:flex;justify-content:space-between}@page{margin:2mm}}</style></head>
+<body><div class="app"><div class="L"><div class="top" id="top"></div><div class="sb"><input id="sq" placeholder="…" oninput="sq2(this.value)"></div><div id="cats"></div><div id="grid"></div><div id="bar"></div></div>
+<div class="Rt" id="rt"><div id="tabs"></div><div id="cart" style="display:flex;flex-direction:column;flex:1;min-height:0"></div></div></div><div id="modal"><div id="mb"></div></div><div id="rc"></div>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,doc,getDoc,getDocs,setDoc,updateDoc,onSnapshot,runTransaction,query,where,limit,orderBy,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{t}from"./i18n.js";import{calc,posSaleTx,cancelTx,r6}from"./stock.js";import{openShiftTx,moveCashTx,closeShiftTx,shiftSummary}from"./shift.js";
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const{firebaseConfig}=await import("./config.js").catch(()=>({}));
+if(!firebaseConfig||/PASTE/i.test(firebaseConfig.apiKey||"PASTE")){document.body.innerHTML="<p style='padding:20px'>config.js missing / placeholders</p>";throw 0}
+const app=initializeApp(firebaseConfig),au=getAuth(app),db=getFirestore(app),run=fn=>runTransaction(db,fn),Rf=(c,i)=>doc(db,c,i);
+const errT=e=>({"permission-denied":"Firestore rules (firebase deploy --only firestore:rules)","unavailable":"Offline"}[e&&e.code]||((e&&(e.code||e.message))||String(e)));
+const n=v=>{const x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x},uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+let ST={name:"Tozorous Coffee",cats:["Cafés","Boissons Chaudes","Boissons Froides","Jus","Crêpes & Gaufres","Gâteaux & Desserts","Petit Déjeuner","Eau & Autres"],pay:["cash","card"],maxDiscountPct:100,width:58,dec:3};
+let SS={},SH=null,unsh=null,P=[],PM={},SALES=[],ME="",ADMIN=false,cat="all",qs="",PAY={m:"cash"},HF={d:"",by:"",r:"",m:"",s:""},ci=0,T=[];
+const LS="toz_tickets",nt=()=>({id:uid(),name:"",lines:[],note:"",disc:{type:"pct",v:0},dr:"",cust:null,reward:false,held:false,sid:null});
+try{T=JSON.parse(localStorage[LS]||"[]")}catch(e){T=[]}if(!T.length)T=[nt()];
+const sv=()=>{try{localStorage[LS]=JSON.stringify(T)}catch(e){}},cur=()=>T[ci],mn=x=>(x/1000).toFixed(ST.dec),dm=v=>Number(v).toFixed(ST.dec),pl=m=>m=="cash"?t("p_cash"):m=="card"?t("p_card"):esc(m);
+const modal=h=>{$("#mb").innerHTML=h;$("#modal").classList.add("open")},closeM=()=>$("#modal").classList.remove("open");
+function tkCalc(tk){const ls=tk.lines.map(l=>({...l,p:PM[l.id]})).filter(l=>l.p).map(l=>({...l,unitM:Math.round(l.p.price*1000)}));const c=calc(ls,tk.disc);let d=c.discM;
+if(tk.reward&&tk.cust&&tk.cust.free>0){const x=ls.filter(l=>l.p.loy).sort((a,b)=>a.unitM-b.unitM)[0];if(x)d=Math.min(c.subM,d+x.unitM)}return{ls,subM:c.subM,discM:d,totalM:c.subM-d}}
+// ---------- auth ----------
+onAuthStateChanged(au,async u=>{if(!u){document.body.insertAdjacentHTML("beforeend","");return login()}
+let r=null;try{const s=await getDoc(doc(db,"staff",u.uid));r=s.exists()?s.data():null}catch(e){return gate(errT(e))}
+const role=String(r&&r.role||"").trim().toLowerCase();if(role!="cashier"&&role!="admin")return gate(t("noperm")+" — UID: "+esc(u.uid));
+ME=(r&&r.name)||u.email||"";ADMIN=role=="admin";start()},e=>gate(errT(e)));
+function gate(x){modal(`<h2>${x}</h2><button onclick="lo()">${t("out")}</button>`)}
+function login(){modal(`<h2>☕ Tozorous POS</h2><label>${t("email")}<input id="le" type="email"></label><label>${t("pass")}<input id="lp" type="password"></label><button style="margin-top:10px;width:100%" onclick="li()">${t("login")}</button><p class="mu">${t("staffNote")}</p>`)}
+let started=false;
+function start(){closeM();if(started)return dAll();started=true;
+onSnapshot(collection(db,"products"),s=>{P=s.docs.map(d=>d.data()).filter(p=>p.name);PM=Object.fromEntries(P.map(p=>[p.id,p]));dGrid();dCats();dCart()},e=>alert(errT(e)));
+onSnapshot(Rf("settings","pos"),s=>{if(s.exists())ST={...ST,...s.data()};dAll()},()=>{});
+if(ADMIN)onSnapshot(query(collection(db,"sales"),orderBy("id","desc"),limit(200)),s=>{SALES=s.docs.map(d=>d.data())},()=>{});
+onSnapshot(Rf("shiftState","current"),s=>{SS=s.exists()?s.data():{};subSh()},()=>{});
+addEventListener("online",dTop);addEventListener("offline",dTop);dAll()}
+const dAll=()=>{dTop();dCats();dGrid();dTabs();dCart()};
+function dTop(){$("#top").innerHTML=`<b>☕ ${esc(ST.name)}</b><span>${navigator.onLine?"🟢 "+t("p_online"):"🔴 "+t("p_off")}</span><span style="flex:1"></span><span>👤 ${esc(ME)}</span><button class="g" onclick="shiftUI()">🕐 ${SH&&SH.status=="open"?"🟢":"⚪"}</button><button class="g" onclick="hist()">🧾 ${t("p_hist")}</button>${ADMIN?`<button class="g" onclick="sets()">⚙️</button>`:""}<a href="cashier.html" title="QR">📷</a><button class="g" onclick="lo()">${t("out")}</button>`}
+function dCats(){const cs=["all","fav",...ST.cats];if(P.some(p=>!p.cat||!ST.cats.includes(p.cat)))cs.push("unc");
+$("#cats").innerHTML=cs.map(c=>`<button class="${c==cat?"on":""}" onclick="sc('${esc(c).replace(/'/g,"&#39;")}')">${c=="all"?t("p_all"):c=="fav"?"★ "+t("p_fav"):c=="unc"?t("p_unc"):esc(c)}</button>`).join("")}
+function dGrid(){const q=qs.toLowerCase(),L=P.filter(p=>(cat=="all"||(cat=="fav"?p.fav:cat=="unc"?(!p.cat||!ST.cats.includes(p.cat)):p.cat==cat))&&(!q||p.name.toLowerCase().includes(q))).sort((a,b)=>(b.fav?1:0)-(a.fav?1:0)||a.name.localeCompare(b.name));
+$("#grid").innerHTML=L.map(p=>`<button class="p ${p.stock!=null&&p.stock<=0?"out":""}" style="--c:${esc(p.color||"#1e5a46")}" onclick="ad('${p.id}')">${p.img?`<div class="im" style="background-image:url(${p.img})"></div>`:""}<div class="t"><b>${p.fav?"★ ":""}${esc(p.name)}</b><small>${dm(p.price)} DT${p.cat?" · "+esc(p.cat):""}</small></div></button>`).join("")||`<p class="mu">—</p>`}
+function dTabs(){$("#tabs").innerHTML=T.map((k,i)=>`<button class="${i==ci?"on":""}" onclick="sw(${i})">${k.held?"⏸ ":""}${esc(k.name||"T"+(i+1))}${k.lines.length?" ("+k.lines.length+")":""}</button>${T.length>1?`<button class="s" onclick="ct(${i})">✕</button>`:""}`).join("")+`<button onclick="nw()">＋</button>`}
+function dCart(){const tk=cur(),c=tkCalc(tk),cu=tk.cust;
+$("#cart").innerHTML=`<div class="cu"><input id="cs" placeholder="${t("p_cust")}" onkeydown="if(event.key=='Enter')fc(this.value)"><button onclick="fc(document.getElementById('cs').value)">🔍</button><button class="g" onclick="closeCart()" id="cl">✕</button></div>`+
+(cu?`<div class="cb">👤 <b>${esc(cu.name)}</b> · ${t("stamps")}: ${cu.stamps}/10 · ${t("free")}: ${cu.free} <button class="s" onclick="uc()">✕</button>${cu.free>0?`<label style="display:inline"><input type="checkbox" style="width:auto" ${tk.reward?"checked":""} onchange="rw(this.checked)"> ${t("p_reward")}</label>`:""}</div>`:"")+
+`<div class="ls">`+(c.ls.length?c.ls.map((l,i)=>`<div class="ln"><div class="lh"><b>${esc(l.p.name)}</b><span>${dm(l.p.price)}</span><button class="s" onclick="ne(${i})">📝</button><button class="s" onclick="rm(${i})">🗑</button></div><div class="lq"><button onclick="dq(${i},-1)">−</button><input value="${l.q}" inputmode="decimal" onchange="sq(${i},this.value)"><button onclick="dq(${i},1)">+</button><b>${mn(Math.round(l.unitM*l.q))}</b></div>${l.ne||l.note?`<input class="nt" placeholder="${t("p_note")}" value="${esc(l.note||"")}" onchange="sn(${i},this.value)">`:""}</div>`).join(""):`<p class="mu">${t("p_empty")}</p>`)+`</div>`+
+`<div class="ft"><input placeholder="${t("p_note")} (ticket)" value="${esc(tk.note||"")}" onchange="tn(this.value)"><div class="dr"><span>${t("p_disc")}</span><select onchange="sdt(this.value)"><option value="pct" ${tk.disc.type=="pct"?"selected":""}>%</option><option value="fix" ${tk.disc.type=="fix"?"selected":""}>DT</option></select><input value="${tk.disc.v||""}" inputmode="decimal" onchange="sdv(this.value)"></div>
+<div class="kv"><span>${t("p_sub")}</span><b>${mn(c.subM)}</b></div>${c.discM?`<div class="kv"><span>${t("p_disc")}</span><b>-${mn(c.discM)}</b></div>`:""}<div class="kv tt"><span>${t("total")}</span><b>${mn(c.totalM)} DT</b></div>
+<div class="r2"><button class="g" onclick="hold()">⏸ ${t("p_hold")}</button><button class="g" onclick="clr()">🗑 ${t("p_clear")}</button></div><button class="pay" onclick="pay()">${t("p_pay")} ${mn(c.totalM)}</button></div>`;
+$("#bar").innerHTML=`<button class="pay" onclick="openCart()">🧾 ${c.ls.reduce((s,l)=>s+l.q,0)} · ${mn(c.totalM)} DT</button>`}
+// ---------- ticket actions ----------
+const ch=()=>{sv();dTabs();dCart()};
+const A={
+ sc:c=>{cat=c;dCats();dGrid()},sq2:v=>{qs=v;dGrid()},
+ ad:id=>{const tk=cur(),l=tk.lines.find(x=>x.id==id&&!x.note);if(l)l.q=r6(l.q+1);else tk.lines.push({id,q:1,note:""});tk.sid=null;ch()},
+ dq:(i,d)=>{const l=cur().lines[i];l.q=r6(l.q+d);if(l.q<=0)cur().lines.splice(i,1);cur().sid=null;ch()},
+ sq:(i,v)=>{const x=n(v);if(!(x>0))cur().lines.splice(i,1);else cur().lines[i].q=x;cur().sid=null;ch()},
+ rm:i=>{cur().lines.splice(i,1);cur().sid=null;ch()},ne:i=>{cur().lines[i].ne=true;dCart()},sn:(i,v)=>{cur().lines[i].note=v.trim();sv()},tn:v=>{cur().note=v.trim();sv()},
+ sdt:v=>{cur().disc.type=v;ch()},sdv:v=>{const x=n(v);cur().disc.v=x>0?x:0;if(cur().disc.type=="pct"&&cur().disc.v>ST.maxDiscountPct){cur().disc.v=ST.maxDiscountPct;alert("max "+ST.maxDiscountPct+"%")}cur().sid=null;ch()},
+ rw:v=>{cur().reward=v;cur().sid=null;ch()},uc:()=>{cur().cust=null;cur().reward=false;ch()},
+ nw:()=>{T.push(nt());ci=T.length-1;ch()},sw:i=>{ci=i;T[i].held=false;ch()},hold:()=>{cur().held=true;T.push(nt());ci=T.length-1;ch()},
+ ct:i=>{if(T[i].lines.length&&!confirm(t("p_clearq")))return;T.splice(i,1);if(!T.length)T.push(nt());ci=Math.min(ci,T.length-1);ch()},
+ clr:()=>{if(cur().lines.length&&!confirm(t("p_clearq")))return;T[ci]=nt();ch()},
+ openCart:()=>$("#rt").classList.add("open"),closeCart:()=>$("#rt").classList.remove("open"),closeM,
+ lo:()=>signOut(au),li:()=>signInWithEmailAndPassword(au,$("#le").value.trim(),$("#lp").value).catch(e=>alert(errT(e)))};
+async function fc(v){v=String(v||"").trim();if(!v)return;try{let id=null,d;const dg=v.replace(/\D/g,"");
+if(/^[A-Za-z0-9]{20,40}$/.test(v)){const s=await getDoc(Rf("customers",v));if(s.exists()){id=s.id;d=s.data()}}
+else if(dg.length>=8){const d8=dg.slice(-8),r=await getDocs(query(collection(db,"customers"),where("phone","in",[d8,"216"+d8]),limit(1)));if(!r.empty){id=r.docs[0].id;d=r.docs[0].data()}}
+if(!id)return alert(t("nf"));cur().cust={id,name:d.name,stamps:d.stamps,free:d.free};cur().reward=false;cur().sid=null;ch()}catch(e){alert(errT(e))}}
+// ---------- payment ----------
+function pay(){const c=tkCalc(cur());if(!c.ls.length)return alert(t("p_empty"));if(!navigator.onLine)return alert(t("p_offw"));PAY={m:ST.pay[0]||"cash"};mpay()}
+function mpay(){const c=tkCalc(cur());modal(`<h2>${t("p_pay")}: ${mn(c.totalM)} DT</h2><div class="q">${ST.pay.map(m=>`<button class="${m==PAY.m?"on":""}" onclick="pm(this.dataset.m)" data-m="${esc(m)}">${pl(m)}</button>`).join("")}</div>`+
+(PAY.m=="cash"?`<label>${t("p_recv")}<input id="rv" inputmode="decimal" oninput="chg()" value="${mn(c.totalM)}"></label><div class="q">${[5,10,20,50].map(v=>`<button class="s" onclick="rvs(${v})">${v}</button>`).join("")}<button class="s" onclick="rvs(${c.totalM/1000})">${t("p_exact")}</button></div><div class="kv tt"><span>${t("p_change")}</span><b id="ch">0</b></div>`:"")+
+`<button class="pay" id="cf" onclick="doPay()">✔ ${t("p_pay")}</button><button class="g" style="width:100%;margin-top:6px" onclick="closeM()">✕</button>`);chg()}
+const chg=()=>{if(PAY.m!="cash")return;const c=tkCalc(cur()),r=n($("#rv").value);const d=r==null?-1:Math.round(r*1000)-c.totalM;$("#ch").textContent=d>=0?mn(d):"—";$("#cf").disabled=d<0};
+async function doPay(){const tk=cur(),c=tkCalc(tk);if(!c.ls.length)return;const rec=PAY.m=="cash"?n($("#rv").value):null;$("#cf").disabled=true;tk.sid=tk.sid||uid();sv();
+const d=new Date(),s={id:tk.sid,date:d.toLocaleDateString("en-CA"),h:d.getHours(),items:tk.lines.filter(l=>PM[l.id]).map(l=>({id:l.id,q:l.q,note:l.note||""})),discount:{...tk.disc,reason:tk.dr||""},customerId:tk.cust?tk.cust.id:null,reward:!!tk.reward,pay:{method:PAY.m,received:rec},note:tk.note||""};
+try{const r=await posSaleTx(run,Rf,s,ME,serverTimestamp());let sale=r.sale;if(r.status=="dup")sale=(await getDoc(Rf("sales",s.id))).data();
+T[ci]=nt();sv();dTabs();dCart();closeCart();showRc(sale,true)}catch(e){alert(errT(e));$("#cf").disabled=false}}
+// ---------- receipt ----------
+function rcHtml(s){const k=(a,b)=>`<div class="k"><span>${a}</span><span>${b}</span></div>`;
+return`<div style="text-align:center"><b style="font-size:15px">TOZOROUS COFFEE</b><br>${esc(ST.name)}</div><hr>${t("p_rno")} ${esc(s.receipt)}<br>${new Date(s.at).toLocaleString()}<br>${t("p_who")}: ${esc(s.by||"")}${s.customer?"<br>👤 "+esc(s.customer.name):""}<hr>`+
+s.items.map(i=>`${esc(i.name)}${i.note?" ("+esc(i.note)+")":""}${k(i.q+" × "+dm(i.price),dm(Math.round(i.price*i.q*1000)/1000))}`).join("")+`<hr>${k(t("p_sub"),dm(s.sub))}${s.discount.amount?k(t("p_disc"),"-"+dm(s.discount.amount)):""}<b>${k(t("total"),dm(s.total)+" DT")}</b><hr>${k(pl(s.pay.method),s.pay.received!=null?dm(s.pay.received):"")}${s.pay.method=="cash"?k(t("p_change"),dm(s.pay.change)):""}${s.cancelled?"<hr><b>"+t("p_refd")+"</b>":""}<hr><div style="text-align:center">${t("p_thanks")}</div>`}
+function showRc(s,done){$("#rc").style.setProperty("--w",(ST.width||58)+"mm");$("#rc").innerHTML=rcHtml(s);modal(`${done?`<h2>✅ ${t("p_done")}</h2>`:""}<div style="font:13px monospace;max-width:${ST.width>=80?320:240}px;margin:auto">${rcHtml(s)}</div><button class="pay" onclick="print()">🖨 ${t("p_print")}</button><button class="g" style="width:100%;margin-top:6px" onclick="closeM()">✕</button>`)}
+
+function subSh(){if(unsh)unsh();unsh=null;SH=null;if(SS.openId)unsh=onSnapshot(Rf("shifts",SS.openId),s=>{SH=s.exists()?s.data():null;dTop()},()=>{});dTop()}
+let SO=null;const so=()=>SO||(SO=uid());
+function shiftUI(){if(!SH||SH.status!="open")return modal(`<h2>🕐 ${t("s_shift")}</h2><p class="mu">${t("s_nosh")}. ${t("s_optional")}</p><label>${t("s_start")}<input id="sc0" inputmode="decimal" value="0"></label><button class="pay" style="margin-top:8px" onclick="sOpen()">${t("s_open")}</button><button class="g" style="width:100%;margin-top:6px" onclick="closeM()">✕</button>`);
+const m=shiftSummary(SH),kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+modal(`<h2>🕐 ${t("s_state")} · ${new Date(SH.openedAt).toLocaleString()}</h2>${kv(t("s_start"),dm(m.start))}${kv(t("s_sales"),dm(m.cashSales))}${kv(t("s_other"),dm(m.otherSales))}${kv(t("s_in"),dm(m.in))}${kv(t("s_out"),"-"+dm(m.out))}${kv(t("s_exp"),"-"+dm(m.exp))}<div class="kv tt"><span>${t("s_expc")}</span><b>${dm(m.expected)} DT</b></div>${kv(t("p_nrec"),m.count)}
+<h2>${t("s_moves")}</h2><div class="dr"><select id="mt"><option value="in">${t("s_in")}</option><option value="out">${t("s_out")}</option><option value="exp">${t("s_exp")}</option></select><input id="ma" placeholder="${t("s_amt")}" inputmode="decimal"></div><input id="mn" placeholder="${t("p_note")}" style="width:100%;margin-top:6px"><button style="width:100%;margin-top:6px" onclick="sMove()">${t("s_add")}</button>
+<h2>${t("s_close")}</h2><input id="cc" placeholder="${t("s_counted")}" inputmode="decimal" style="width:100%"><input id="cn" placeholder="${t("p_note")}" style="width:100%;margin-top:6px"><button class="pay" style="margin-top:8px" onclick="sClose()">${t("s_close")}</button><button class="g" style="width:100%;margin-top:6px" onclick="closeM()">✕</button>`)}
+async function sOpen(){const v=n($("#sc0").value);if(v==null||v<0)return alert(t("req"));try{const r=await openShiftTx(run,Rf,{id:uid(),by:ME,startCash:v,now:Date.now()});if(r.status=="open-exists")alert(t("dup"));closeM()}catch(e){alert(errT(e))}}
+async function sMove(){const a=n($("#ma").value);if(!(a>0))return alert(t("req"));try{await moveCashTx(run,Rf,{shiftId:SH.id,opId:so(),type:$("#mt").value,amt:a,note:$("#mn").value.trim(),now:Date.now(),by:ME});SO=null;shiftUI()}catch(e){alert(errT(e))}}
+async function sClose(){const c=n($("#cc").value);if(c==null||c<0)return alert(t("req"));if(!confirm(t("s_close")+"?"))return;try{const id=SH.id,r=await closeShiftTx(run,Rf,{shiftId:id,counted:c,notes:$("#cn").value.trim(),now:Date.now(),by:ME});if(r.status=="dup")return alert(t("dup"));shiftRc(r.summary,c,r.diff,SH.openedAt)}catch(e){alert(errT(e))}}
+function shiftRc(m,c,diff,openedAt){const k=(a,b)=>`<div class="k"><span>${a}</span><span>${b}</span></div>`;
+const html=`<div style="text-align:center"><b>TOZOROUS COFFEE</b><br>${t("s_report")}</div><hr>${new Date(openedAt).toLocaleString()} → ${new Date().toLocaleString()}<br>${t("p_who")}: ${esc(ME)}<hr>${k(t("s_start"),dm(m.start))}${k(t("s_sales"),dm(m.cashSales))}${k(t("s_other"),dm(m.otherSales))}${k(t("s_in"),dm(m.in))}${k(t("s_out"),"-"+dm(m.out))}${k(t("s_exp"),"-"+dm(m.exp))}<hr>${k(t("s_expc"),dm(m.expected))}${k(t("s_counted"),dm(c))}<b>${k(t("s_diff"),dm(diff))}</b><hr>${k(t("p_nrec"),m.count)}${k(t("total"),dm(m.total))}`;
+$("#rc").style.setProperty("--w",(ST.width||58)+"mm");$("#rc").innerHTML=html;modal(`<h2>✅ ${t("s_report")}</h2><div style="font:13px monospace;max-width:320px;margin:auto">${html}</div><button class="pay" onclick="print()">🖨 ${t("p_print")}</button><button class="g" style="width:100%;margin-top:6px" onclick="closeM()">✕</button>`)}
+// ---------- history (admin) ----------
+function hist(){if(!ADMIN)return modal(`<h2>${t("p_adm")}</h2><button onclick="closeM()">✕</button>`);
+const L=SALES.filter(s=>(!HF.d||s.date==HF.d)&&(!HF.by||(s.by||"").toLowerCase().includes(HF.by.toLowerCase()))&&(!HF.r||(s.receipt||"").includes(HF.r))&&(!HF.m||(s.pay&&s.pay.method)==HF.m)&&(!HF.s||(HF.s=="refunded")==!!s.cancelled)),V=L.filter(s=>!s.cancelled),tot=V.reduce((a,s)=>a+s.total,0);
+modal(`<h2>🧾 ${t("p_hist")}</h2><div class="dr"><input type="date" value="${HF.d}" onchange="hf('d',this.value)"><input placeholder="${t("p_who")}" value="${esc(HF.by)}" onchange="hf('by',this.value)"><input placeholder="${t("p_rno")}" value="${esc(HF.r)}" onchange="hf('r',this.value)"></div>
+<div class="dr" style="margin-top:6px"><select onchange="hf('m',this.value)"><option value="">${t("p_paym").split(" (")[0]}</option>${ST.pay.map(m=>`<option value="${esc(m)}" ${HF.m==m?"selected":""}>${pl(m)}</option>`).join("")}</select><select onchange="hf('s',this.value)"><option value="">${t("p_status")}</option><option value="paid" ${HF.s=="paid"?"selected":""}>${t("p_paid")}</option><option value="refunded" ${HF.s=="refunded"?"selected":""}>${t("p_refd")}</option></select></div>
+<p><b>${t("total")}: ${dm(tot)} DT</b> · ${t("p_nrec")}: ${V.length} · ${t("p_avg")}: ${dm(V.length?tot/V.length:0)}</p>`+
+L.map(s=>`<div class="row"><div><b>${esc(s.receipt||s.id)}</b> ${s.cancelled?"· "+t("p_refd"):""}<small class="mu" style="display:block">${new Date(s.at||Date.now()).toLocaleString()} · ${esc(s.by||"")} · ${s.pay?pl(s.pay.method):""}${s.customer?" · "+esc(s.customer.name):""}</small></div><b>${dm(s.total)}</b>${s.receipt?`<button class="s" onclick="vr('${s.id}')">🖨</button>`:""}${s.cancelled?"":`<button class="s" onclick="rf('${s.id}')">↩</button>`}</div>`).join("")+`<button class="g" style="width:100%;margin-top:8px" onclick="closeM()">✕</button>`)}
+async function rf(id){const r=prompt(t("reason"));if(r==null)return;if(!confirm(t("cancelq")))return;try{const x=await cancelTx(run,Rf,id,ME,r.trim(),serverTimestamp());if(x=="dup")alert(t("dup"));hist()}catch(e){alert(errT(e))}}
+// ---------- settings (admin) ----------
+function sets(){if(!ADMIN)return;modal(`<h2>⚙️ ${t("p_set")}</h2><label>${t("p_name")}<input id="s_n" value="${esc(ST.name)}"></label><label>${t("p_cats")}<input id="s_c" value="${esc(ST.cats.join(", "))}"></label><label>${t("p_paym")}<input id="s_p" value="${esc(ST.pay.join(", "))}"></label>
+<div class="dr"><label>${t("p_maxd")}<input id="s_m" inputmode="decimal" value="${ST.maxDiscountPct}"></label><label>${t("p_w")}<select id="s_w"><option ${ST.width==58?"selected":""}>58</option><option ${ST.width==80?"selected":""}>80</option></select></label></div><button style="margin-top:8px;width:100%" onclick="ss()">${t("save")}</button>
+<h2>${t("p_prod")}</h2>`+P.map(p=>`<div class="row"><b style="flex:1">${esc(p.name)}</b><select onchange="pu('${p.id}','cat',this.value)"><option value="">—</option>${ST.cats.map(c=>`<option ${p.cat==c?"selected":""}>${esc(c)}</option>`).join("")}</select><label style="margin:0">★<input type="checkbox" style="width:auto" ${p.fav?"checked":""} onchange="pu('${p.id}','fav',this.checked)"></label><label style="margin:0" title="${t("p_loy")}">☕<input type="checkbox" style="width:auto" ${p.loy?"checked":""} onchange="pu('${p.id}','loy',this.checked)"></label></div>`).join("")+`<button class="g" style="width:100%;margin-top:8px" onclick="closeM()">✕</button>`)}
+async function ss(){const l=x=>x.split(",").map(s=>s.trim()).filter(Boolean),o={name:$("#s_n").value.trim()||"Tozorous Coffee",cats:l($("#s_c").value),pay:l($("#s_p").value),maxDiscountPct:Math.min(100,n($("#s_m").value)??100),width:+$("#s_w").value};if(!o.pay.length)o.pay=["cash"];
+try{await setDoc(Rf("settings","pos"),o,{merge:true});closeM()}catch(e){alert(errT(e))}}
+const pu=(id,k,v)=>updateDoc(Rf("products",id),{[k]:v}).catch(e=>alert(errT(e)));
+Object.assign(window,A,{shiftUI,sOpen,sMove,sClose,fc,pay,pm:m=>{PAY.m=m;mpay()},rvs:v=>{$("#rv").value=v;chg()},chg,doPay,hist,sets,ss,pu,vr:id=>{const s=SALES.find(x=>x.id==id);if(s)showRc(s,false)},rf,hf:(k,v)=>{HF[k]=v;hist()},print:()=>window.print()});
+</script></body></html>
